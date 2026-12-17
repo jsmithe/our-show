@@ -1,31 +1,29 @@
-# Clean-slate implementation handoff
+# Implementation handoff
 
-Source: [design issue #19](https://github.com/jsmithe/chatgpt-test/issues/19), [prototype PR #21](https://github.com/jsmithe/chatgpt-test/pull/21). Product vision is the primary design input. The prototype PR is reference material, not the implementation baseline.
+Current baseline: December 16, 2026. See the [product vision](product-vision.md) for intent and the [README](../README.md) for setup and deployment.
 
-## Design references
+## Architecture and shipped behavior
+
+- Next.js App Router, TypeScript, Node.js 24, Vercel Hobby. The original plain HTML/CSS/JavaScript GitHub Pages proof of concept is historical, not the current implementation baseline.
+- Household, shared Shelf, stable viewer/title identities, per-viewer preferences and watch progress, and separate Tonight state remain browser-local. No accounts or cloud sync. Unknown preference is not dislike; adding a title does not imply liking it.
+- New households start with four familiar TV picks, TMDB TV search, and manual entry. Search uses server-side credentials, timeouts, caching and best-effort request limits; never expose tokens to clients.
+- Existing households open Tonight directly. Shared fit takes precedence; completed shows remain eligible. Pass, undo, confirm and reopen do not mutate long-term preferences. Temporary decisions reset by local calendar day.
+- Household service selection is optional: Netflix, Prime Video, Disney+, Hulu and Paramount+ (U.S.). Tonight and the confirmed pick display qualified TMDB/JustWatch subscription hints. Unknown availability remains eligible; provider matches do not alter order or eligibility. Search availability remains unknown. See [provider validation](research/streaming-availability-validation.md) for limitations and repeatable smoke test.
+- Existing YouTube channel records remain usable, but new channel discovery is deferred to [issue #8](https://github.com/jsmithe/our-show/issues/8).
+- Preserve valid v1 records during v2 migration, and use explicit household backup/restore across origins. Do not automatically seed real households with demo data.
+- Preserve the mobile-first layout and artwork swipe with accessible position announcements. Review prototype artwork rights before public release.
+
+## Validation and next steps
+
+Run the README's test, typecheck and build commands. Use deterministic fixtures and isolated browser storage. Test mobile onboarding, search and manual entry, viewer preferences, persistence, pass/undo/confirm/reopen, backup restore, and both Tonight action buttons on short viewports. Check availability failure and unknown states without affecting recommendations. The authenticated provider sample evidence is recorded in the validation report; it does not guarantee playback entitlement. A production smoke test after PR #16 is pending confirmation.
+
+Couch test: start empty, gather a few familiar options, then try Tonight when the kids disagree. Observe whether an older option prompts recognition before the parent supplies a compromise. Record friction and whether a choice was made. Use findings to decide whether a dedicated compromise workflow is needed. Split-vote reminders, viewing fatigue, fairness/turn-taking, and separate new-show discovery remain exploratory; see the product vision.
+
+## Historical design references
+
+Source: [design issue #19](https://github.com/jsmithe/chatgpt-test/issues/19), [prototype PR #21](https://github.com/jsmithe/chatgpt-test/pull/21). These are reference material, not the current implementation baseline. Reminder timing and vote thresholds are exploratory, not requirements.
+
 - [Tonight after a pass](mockups/puffin-rock-tonight.webp)
 - [Split-vote reminder sheet](mockups/bluey-split-vote.webp)
 - [Inline reminder](mockups/bluey-reminder.webp)
-
-Reminder timing and vote thresholds are exploratory, not requirements.
-
-## Architecture direction
-For this POC, use plain HTML, CSS and vanilla JavaScript, local JSON and LocalStorage, with no framework, build tooling, backend or separate architecture phase. Keep files small and use a simple data model: household-level services and shared title/channel collection; stable viewer and title identities; per-viewer preferences and watch state; separate temporary Tonight decision state. Adding a title must not imply any viewer likes it. Unknown is not dislike. Briefly document the data model in the implementation PR; do not undertake a separate architecture exercise. Target static hosting on GitHub Pages initially; no live API secrets in the client.
-
-## First vertical slice
-- Empty household can select services (include Prime Video, Netflix, Paramount+, YouTube), browse artwork, search and add familiar titles/channels.
-- Returning household opens Tonight directly. Shared preferences take precedence over illustrative provider labels; avoid presenting known dislikes as strong shared picks. Consider the actual participating viewers and distinguish uncertainty. Completed shows remain eligible for rewatch.
-- Pass for tonight, undo a pass, choose a show, and reopen a confirmed decision. Do not mutate permanent preferences when passing or choosing.
-- Multiple artwork images support horizontal swipe, active pagination dots and accessible position announcement; no dots for one image.
-- Preserve legacy data through an explicit import/migration plan; do not automatically seed a real household with demo data. Keep discovery of new shows separate.
-- Provider labels in catalog.json are illustrative, not verified availability. Artwork is prototype/design reference material; review rights before public release.
-
-## Validation
-Use deterministic fixtures and isolated browser storage. Use a focused browser smoke test of the core flow and lightweight checks of ranking and persistence where practical. Defer comprehensive automated tests, CI infrastructure and full legacy import implementation until after the couch test; keep the legacy fixture for future migration. The prototype reported 14 passing Node tests and a Chromium mobile walkthrough; these are not tests of this new app.
-
-Couch test: start empty, gather a few familiar options, then try Tonight when the kids disagree. Observe whether an older option prompts recognition before the parent supplies a compromise. Record friction and whether a choice was made.
-
-## Inputs
-- catalog.json and artwork/: illustrative sample catalog and images from prototype PR #21.
-- fixtures/legacy-shows.json: demo legacy-format migration fixture, not production data.
-- docs/mockups/: original design studies.
+- Original illustrative catalog and artwork, legacy fixture, and mockups are historical design inputs. The prototype's reported 14 tests and Chromium walkthrough were not tests of this app.
