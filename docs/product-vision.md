@@ -2,28 +2,32 @@
 
 **Find something we all want to watch.**
 
-## Current direction · November 23, 2026
+## Current direction · December 16, 2026
 
-Use this section when moving between design, planning, and implementation. The README describes the shipped app under its earlier name, *Our TV Show Shelf*. The flows below describe the intended next release.
+The [README](../README.md) describes the current main-branch implementation. The original family decision problem remains the product's purpose. The [implementation handoff](implementation-handoff.md) records the current implementation baseline.
 
-### From a new household to a first pick
+### Shipped on main
 
-1. Ask “Where do you watch?” at the household level. Prime Video, Netflix, Paramount+, and YouTube are examples from the founding household. Service selection helps narrow browsing. Viewing history and subscription verification are separate capabilities.
-2. Let families recognize shows by their artwork, tap to add them, or search for a title they already know. They can start with a handful and add more over time. “Add to our shows” records a familiar option. Each viewer’s interest, ratings, and viewing history need their own evidence.
-3. Treat a YouTube channel as a pick in its own right. Choosing a channel can settle the family decision before anyone picks an individual video.
-4. Open **Tonight** to a manageable set of familiar options for the people watching. When current favorites divide the room, bring an older, unfinished show back into view. Use “Let’s watch” to choose and “Not tonight” to pass. Allow a show to return on a later night.
-5. Keep **Try something new** as a distinct discovery path for families who want it. The next design round can explore how to find an unseen show, try it now, or save it for later.
+- New households start with **Add our shows**: four familiar TV picks, TMDB search, and manual entry. Streaming service selection is optional in Household settings.
+- Tonight is the primary returning-household experience. Familiar saved titles are suggested for participating viewers; unknown preferences remain distinct from dislikes. Pass, undo, confirm, and reopen are supported. Tonight decisions apply to the current local calendar day, not permanent preferences.
+- Household preferences and watch progress are per viewer. Saved title metadata and stable IDs, household settings, and backups are local to the browser. No accounts or cloud sync.
+- Household supports five optional U.S. subscriptions: Netflix, Prime Video, Disney+, Hulu, and Paramount+. Tonight and the confirmed pick show qualified series-level subscription hints from TMDB/JustWatch, not verified playback entitlement. Unknown availability does not exclude a show, and provider data does not change recommendation order. Search availability remains unknown.
+- Existing saved YouTube channels remain usable in Shelf and Tonight. Adding or searching for new channels is not implemented.
+- The Next.js/TypeScript app targets Vercel; the former static GitHub Pages app is historical. Migration and backup restore preserve existing household data.
 
-### Interaction details and unresolved choices
+### Next work and product questions
 
-- **Artwork gallery.** When multiple images are available, swipe the image itself. Center one small pagination dot per image below it and highlight the active position. Omit dots for a single image. Expose the position to screen readers, for example “Image 2 of 3.”
-- **Who is watching.** The example household has two children. Wording and logic need to work for other group sizes. Base claims of shared interest on the participating viewers’ known preferences. Keep unknown preferences visible as uncertainty.
-- **Split votes.** The mockups explore ways to remember who wanted a passed show. The reminder interaction, copy, and timing remain open. The first implementation can test the family pick without introducing a fixed cooldown or a vote threshold.
-- **Availability.** Catalog and channel sources, regional coverage, and how to label uncertain availability remain implementation questions. Preserve existing profiles, ratings, watch states, and JSON backups as the shelf evolves.
+- [Issue #8](https://github.com/jsmithe/our-show/issues/8) tracks YouTube channel discovery as a separate Shelf workflow. A channel remains a valid Tonight pick without selecting a specific video.
+- Conduct a real family couch test: start with an empty shelf, gather familiar titles, and try Tonight when the kids disagree. Record friction, whether an older suggestion prompts recognition, and whether the family chooses before the parent supplies a compromise. Production deployment smoke testing after the streaming change is also pending confirmation.
+- Evaluate whether Tonight already solves the compromise problem sufficiently or needs an explicit optional competing-show workflow.
+- Keep split-vote reminders, recent-viewing fatigue, fairness/turn-taking, and a separate **Try something new** discovery flow as exploratory ideas, not approved implementation commitments.
+- Search/discovery availability, regional expansion, and a broader service picker are future possibilities; revisit based on household feedback.
 
-### First couch test
+### Interaction details
 
-Start with an empty shelf. Can a parent and kids gather a few familiar options without typing their whole list? Then try Tonight on an evening when the kids want different shows. Does a suggestion prompt “Oh yeah, I forgot about that one” and help them choose before the parent supplies a compromise? Record which step required help and whether the family actually chose a show.
+- **Artwork gallery:** swipe multiple images with position dots and accessible position announcements; omit dots for single images.
+- **Who is watching:** support different group sizes and base shared-interest claims on participating viewers' known preferences.
+- **Availability:** see the [validated provider evidence](research/streaming-availability-validation.md). Listings are not guarantees of household entitlement or episode coverage.
 
 ## Why this product exists
 
@@ -102,7 +106,7 @@ These are qualitative goals; specific metrics should be decided later.
 4. Save promising shows to **Want to try**, without confusing “haven't seen it” with “don't like it.”
 5. Preserve each kid's preferences and the existing shelf.
 
-**Note:** An external catalog, such as TMDB, is a candidate. Watch-provider data, regional coverage, streaming vs. rental/purchase distinctions, and API-key security must be evaluated before implementation.
+**Note:** TMDB now powers TV title search. Full new-show discovery, availability in search results, and subscription-based discovery filters remain future design work.
 
 ### 4. Maintain the shelf and preferences — supporting journey
 
@@ -117,7 +121,7 @@ These are qualitative goals; specific metrics should be decided later.
 
 ## Preferences are not the same as tonight's choice
 
-The current app uses 1–5 stars and watch status. We should **reconsider the visible rating interaction**, but not discard or automatically rewrite existing star data until a migration strategy is agreed.
+The original shelf used 1–5 stars and watch status. The current app keeps per-viewer preferences and watch state distinct. Future changes to the preference scale should preserve existing data.
 
 Three distinct concepts may need representation:
 
@@ -131,12 +135,12 @@ Treat **unknown/unrated** as distinct from **disliked**. Allow preferences to ch
 
 **Proposed family-level setting:** Parent selects streaming services the household can access. This is not a per-kid preference.
 
-**Use availability in:**
+**Longer-term availability goals (not current behavior):**
 - **Quick picks and compromises:** Prefer or filter to shows watchable through subscribed services.
 - **Catalog search:** Clearly show where a matching title can be watched before adding it.
 - **Discovery:** Filter to accessible services by default or offer a clear toggle to broaden results.
 
-**Important open questions:** Country/region, when provider data was last updated, handling unavailable/unknown availability, distinguishing included-with-subscription from renting/buying, and how to handle shows the family owns outside streaming. Do not promise authoritative live availability until a source is selected and tested.
+**Current release decision:** U.S. direct subscription matches are display-only Tonight hints; no ranking or eligibility changes. Unknown results remain unknown. Regional expansion, search/discovery availability, owned media, and entitlement verification remain open questions.
 
 ## Earlier navigation ideas
 
@@ -165,9 +169,9 @@ Keep the parent workflow fast and make core actions understandable to kids. Avoi
 
 - Exact preference scale and how old star ratings map (or don't map) to it.
 - Whether compromise mode requires explicit competing shows or simply proposes shared alternatives.
-- Whether “Not tonight” lasts for a single session or longer.
+- Whether the current local-calendar-day Tonight reset needs refinement after household testing.
 - How to incorporate recent viewing without full episode tracking.
-- Streaming availability provider, regional accuracy, subscription settings, and treatment of unknown titles.
+- Whether to expand beyond the validated U.S. provider shortlist, and whether availability should influence discovery or ranking after further testing.
 - Whether to add explicit fairness/turn-taking when no compromise is available.
 - Any need for separate kid-facing mode or permissions.
 
