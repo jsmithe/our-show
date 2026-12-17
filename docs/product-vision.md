@@ -23,6 +23,15 @@ The [README](../README.md) describes the current main-branch implementation. The
 - Keep split-vote reminders, recent-viewing fatigue, fairness/turn-taking, and a separate **Try something new** discovery flow as exploratory ideas, not approved implementation commitments.
 - Search/discovery availability, regional expansion, and a broader service picker are future possibilities; revisit based on household feedback.
 
+### Future possibility: import shows and viewing preferences
+
+Explore optional imports from streaming services to help households populate the Shelf without recreating familiar shows and preferences manually. This is a product direction to investigate, **not an approved or committed feature**. See [issue #18](https://github.com/jsmithe/our-show/issues/18) for research and validation.
+
+- Let users **preview, filter, and selectively include or exclude** titles before importing anything. A parent should be able to choose only child-appropriate shows from a mixed viewing history, including history exported from the parent's profile. Suitability filters are aids to parental review, not guarantees.
+- Clearly distinguish **viewing activity, saved lists, and explicit likes/dislikes**. Watching a show does not mean the viewer liked it; imported history must not silently create positive ratings or imply that a child watched it.
+- Let the household confirm which viewer receives imported entries, and preserve existing Shelf items, preferences, and progress unless the user explicitly approves a change.
+- Keep imports optional, transparent, privacy-conscious, and reversible where practical. Validate real export data and the value of the experience before prioritizing implementation.
+
 ### Interaction details
 
 - **Artwork gallery:** swipe multiple images with position dots and accessible position announcements; omit dots for single images.
