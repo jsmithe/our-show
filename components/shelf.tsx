@@ -19,9 +19,10 @@ export default function Shelf({ state, onBrowse, onRemove, onPreference, onProgr
       const entry = state.shelf[show.id];
       return <details className="shelf-title" key={show.id}>
         <summary><span className="preview">
-          {show.artwork?.length ? <Artwork show={show} className="shelf-thumb" /> : null}{show.title}
+          {show.artwork?.length ? <Artwork show={show} className="shelf-thumb" /> : null}
+          <span>{show.title}{show.kind === 'channel' && <small className="small"> · YouTube channel</small>}</span>
         </span></summary>
-        <p className="small"><ShowMeta show={show} /></p>
+        {show.kind !== 'channel' && <p className="small"><ShowMeta show={show} /></p>}
         <div className="fields">{state.viewers.map(viewer =>
           <fieldset className="viewer-preferences" key={viewer.id}>
             <legend>{viewer.name}</legend>

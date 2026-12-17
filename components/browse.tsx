@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { findSavedShow, manualShow, starterShows, type Household } from '../lib/household';
+import { findSavedShow, manualChannel, manualShow, starterShows, type Household } from '../lib/household';
 import type { Show } from '../lib/tv';
 import { BackupControls } from './household-settings';
 import { Artwork, Button, Icon } from './shared';
@@ -7,6 +7,43 @@ import { Artwork, Button, Icon } from './shared';
 type Search = { status: 'idle' | 'loading' }
   | { status: 'error'; message: string }
   | { status: 'done'; results: Show[] };
+
+function AddChannel({ state, onAdd }: { state: Household; onAdd: (show: Show) => void }) {
+  const [message, setMessage] = useState('');
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const channel = manualChannel(String(data.get('channelName')), String(data.get('channelLink')));
+    if (typeof channel === 'string') {
+      setMessage(channel);
+      return;
+    }
+    const saved = findSavedShow(state, channel);
+    if (saved) {
+      setMessage(saved.title + ' is already on your shelf.');
+      return;
+    }
+    onAdd(channel);
+    form.reset();
+    setMessage(channel.title + ' was added to your shelf.');
+  }
+
+  return <details className="manual-add">
+    <summary>Add a YouTube channel</summary>
+    <form onSubmit={submit} onChange={() => setMessage('')}>
+      <label className="field">Channel name
+        <input name="channelName" maxLength={120} required />
+      </label>
+      <label className="field">Channel link or @handle (optional)
+        <input name="channelLink" maxLength={512} autoCapitalize="none" spellCheck={false} />
+      </label>
+      <Button type="submit">Add to shelf</Button>
+      <p className="small" role="status">{message}</p>
+    </form>
+  </details>;
+}
 
 export default function Browse({ state, onAdd, onFinish, onRestore }: {
   state: Household;
@@ -110,6 +147,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
         <p className="small" role="status">{manualMessage}</p>
       </form>
     </details>
+    <AddChannel state={state} onAdd={onAdd} />
     {search.status === 'done' && search.results.length > 0 && <ul className="search-results" aria-label="Search results">{search.results.map(show =>
       <li className="search-result" key={show.id}>
         <Artwork show={show} className="result-art" source={show.artwork?.at(-1)} />

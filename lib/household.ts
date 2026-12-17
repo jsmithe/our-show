@@ -1,3 +1,4 @@
+import { youtubeChannelUrl } from './youtube.ts';
 import catalog from './sample-catalog.json' with { type: 'json' };
 import { isTmdbImage, record, type Show } from './tv.ts';
 
@@ -73,13 +74,21 @@ function entry(value: unknown): value is ShelfEntry {
 }
 
 function storedTitle(id: string, value: unknown): boolean {
-  return (id.startsWith('tmdb:') || id.startsWith('manual:')) && titleId.test(id)
-    && record(value) && value.id === id
-    && typeof value.title === 'string' && !!value.title.trim() && value.title.length <= 200
+  if (!titleId.test(id) || !record(value) || value.id !== id || value.service !== undefined
+    || typeof value.title !== 'string' || !value.title.trim() || value.title.length > 200) return false;
+
+  if (value.kind === 'channel') {
+    return id.startsWith('manual:') && value.title.length <= 120
+      && value.firstAirYear === undefined && value.overview === undefined && value.artwork === undefined
+      && (value.channelUrl === undefined || (typeof value.channelUrl === 'string'
+        && youtubeChannelUrl(value.channelUrl) === value.channelUrl));
+  }
+
+  return (id.startsWith('tmdb:') || id.startsWith('manual:')) && value.channelUrl === undefined
     && (value.firstAirYear === undefined || (typeof value.firstAirYear === 'string' && /^\d{4}$/.test(value.firstAirYear)))
     && (value.overview === undefined || (typeof value.overview === 'string' && value.overview.length <= 2000))
     && (value.artwork === undefined || (strings(value.artwork) && value.artwork.length <= 2 && value.artwork.every(isTmdbImage)))
-    && value.service === undefined && value.kind === undefined;
+    && value.kind === undefined;
 }
 
 /** Read the deployed POC's record or the current format without mutating either. */
@@ -137,7 +146,11 @@ function normalizedTitle(title: string): string {
 
 export function findSavedShow(state: Household, show: Show): Show | undefined {
   if (Object.hasOwn(state.shelf, show.id)) return showById(state, show.id);
-  if (show.kind === 'channel') return undefined;
+  if (show.kind === 'channel') {
+    return shelfShows(state).find(saved => saved.kind === 'channel'
+      && (normalizedTitle(saved.title) === normalizedTitle(show.title)
+        || (!!show.channelUrl && show.channelUrl === saved.channelUrl)));
+  }
 
   // External IDs distinguish remakes. For entries without one, compare the title and known year.
   return shelfShows(state).find(saved =>
@@ -161,6 +174,14 @@ export function manualShow(title: string): Show | null {
   if (!cleaned || cleaned.length > 120) return null;
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   return { id: 'manual:' + id, title: cleaned };
+}
+
+export function manualChannel(name: string, link = ''): Show | string {
+  const show = manualShow(name);
+  if (!show) return 'Enter a channel name between 1 and 120 characters.';
+  const channelUrl = youtubeChannelUrl(link);
+  if (link.trim() && !channelUrl) return 'Enter a YouTube channel link or @handle, or leave it blank.';
+  return { ...show, kind: 'channel', ...(channelUrl && { channelUrl }) };
 }
 
 export function removeShow(state: Household, id: string): Household {
