@@ -321,13 +321,15 @@ nav [aria-current="page"]::after {
 .manual-add { margin: 4px 4px 12px; }
 .manual-add summary { font-weight: 700; }
 .manual-add form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   display: grid;
   gap: 8px;
   padding: 8px 12px;
   background: var(--tile);
   border-radius: 12px;
 }
-.manual-add form .button { justify-self: start; }
+.manual-add form .small { grid-column: 1 / -1; }
 .manual-add form .small:empty, .backup-controls .small:empty { display: none; }
 
 .search-results {

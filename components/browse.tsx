@@ -18,6 +18,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
   const [manualTitle, setManualTitle] = useState('');
   const [manualMessage, setManualMessage] = useState('');
   const [search, setSearch] = useState<Search>({ status: 'idle' });
+  const manual = useRef<HTMLDetailsElement>(null);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
 
@@ -32,19 +33,23 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
 
     const request = new AbortController();
     active.current = request;
+    setManualMessage('');
     setSearch({ status: 'loading' });
     setManualTitle(current => current || title);
     try {
       const response = await fetch('/api/tv/search?' + new URLSearchParams({ q: title }), { signal: request.signal });
       const data = await response.json();
       if (request.signal.aborted) return;
-      if (!response.ok || !Array.isArray(data.results)) {
-        setSearch({ status: 'error', message: typeof data.error === 'string' ? data.error : 'TV search is unavailable. Try again or add a show manually.' });
+      const results = response.ok && Array.isArray(data?.results) ? data.results : null;
+      if (!results?.length && manual.current) manual.current.open = true;
+      if (!results) {
+        setSearch({ status: 'error', message: typeof data?.error === 'string' ? data.error : 'TV search is unavailable. Try again or add a show manually.' });
         return;
       }
-      setSearch({ status: 'done', results: data.results });
+      setSearch({ status: 'done', results });
     } catch {
       if (!request.signal.aborted) {
+        if (manual.current) manual.current.open = true;
         setSearch({ status: 'error', message: 'TV search couldn’t connect. Try again or add a show manually.' });
       }
     }
@@ -90,6 +95,9 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
         <Icon name="search" /><span className="sr-only">Search TV shows</span>
         <input type="search" placeholder="Search TV shows" value={query}
           maxLength={120} enterKeyHint="search" onChange={event => {
+            active.current?.abort();
+            setSearch({ status: 'idle' });
+            setManualMessage('');
             setQuery(event.currentTarget.value);
             setManualTitle(event.currentTarget.value);
           }} />
@@ -97,7 +105,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
       <Button type="submit" className="primary">Search</Button>
     </form>
     <p className="search-status small" role="status">{status}</p>
-    <details className="manual-add">
+    <details ref={manual} className="manual-add">
       <summary>Add a show manually</summary>
       <form onSubmit={addManual}>
         <label className="field">TV show title
