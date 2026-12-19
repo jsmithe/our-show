@@ -147,9 +147,23 @@ export function decodeHousehold(raw: string, day = localDay()): Household | null
 export function loadHousehold(storage: Pick<Storage, 'getItem'>, day = localDay()) {
   const current = storage.getItem(storageKey);
   const raw = current ?? storage.getItem(legacyKey);
-  if (raw === null) return { state: emptyHousehold(day), unreadable: false };
+  if (raw === null) return { current, state: emptyHousehold(day), unreadable: false };
   const state = decodeHousehold(raw, day);
-  return { state: state ?? emptyHousehold(day), unreadable: !state };
+  return { current, state: state ?? emptyHousehold(day), unreadable: !state };
+}
+
+// Re-read even when a storage event is queued. localStorage has no atomic compare-and-set.
+export function syncHousehold(storage: Pick<Storage, 'getItem' | 'setItem'>,
+  expected: string | null, pending?: Household, day = localDay()) {
+  const current = storage.getItem(storageKey);
+  if (current !== expected) {
+    // Never echo another tab's write, revive a deleted record or overwrite unreadable data.
+    return { current, incoming: current === null ? emptyHousehold(day) : decodeHousehold(current, day) };
+  }
+  if (!pending) return { current };
+  const next = JSON.stringify(pending);
+  if (next !== current) storage.setItem(storageKey, next);
+  return { current: next };
 }
 
 export function showById(state: Household, id: string | null | undefined): Show | undefined {
@@ -238,6 +252,17 @@ export function removeShow(state: Household, id: string): Household {
       passed: state.tonight.passed.filter(passed => passed !== id)
     }
   };
+}
+
+// The other tab may have removed either ID since the control was rendered.
+export function updateViewerHistory(state: Household, id: string, viewer: number,
+  edit: { preference: Preference } | { progress: Progress }): Household {
+  if (!Object.hasOwn(state.shelf, id) || !state.viewers.some(item => item.id === viewer)) return state;
+  const entry = state.shelf[id];
+  const updated = 'preference' in edit
+    ? { ...entry, preferences: { ...entry.preferences, [viewer]: edit.preference } }
+    : { ...entry, progress: { ...entry.progress, [viewer]: edit.progress } };
+  return { ...state, shelf: { ...state.shelf, [id]: updated } };
 }
 
 export function removeViewer(state: Household, id: number): Household {

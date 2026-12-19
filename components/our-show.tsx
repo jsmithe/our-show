@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   addShow, changeDecision, decodeHousehold, emptyHousehold, findSavedShow, forLocalDay, loadHousehold,
-  linkChannel, localDay, removeShow, removeViewer, storageKey, type Household, type Preference, type Progress
+  linkChannel, localDay, removeShow, removeViewer, storageKey, syncHousehold, updateViewerHistory, type Household
 } from '../lib/household';
 import type { Show } from '../lib/tv';
 import Browse from './browse';
@@ -15,6 +15,8 @@ import Tonight from './tonight';
 type Page = 'browse' | 'shelf' | 'settings' | 'tonight';
 const storageUnavailable = 'This browser couldn’t save your household. Download a backup to keep your changes.';
 
+const unreadableMessage = 'The stored household couldn’t be read. It has been left in place. Restore a household backup to continue saving.';
+
 export default function OurShow() {
   const [state, setState] = useState<Household>(() => emptyHousehold());
   const [ready, setReady] = useState(false);
@@ -22,16 +24,20 @@ export default function OurShow() {
   const [storageMessage, setStorageMessage] = useState('');
   const [page, setPage] = useState<Page>('browse');
   const [announcement, announce] = useState('');
+  const snapshot = useRef<string | null>(null);
+  const synced = useRef<Household | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const screen = useRef<HTMLElement>(null);
 
   useEffect(() => {
     try {
-      const { state, unreadable } = loadHousehold(localStorage);
+      const { current, state, unreadable } = loadHousehold(localStorage);
+      snapshot.current = current;
       setState(state);
       setPage(state.onboarding === 'done' ? 'tonight' : state.onboarding);
       if (unreadable) {
         setCanSave(false);
-        setStorageMessage('The stored household couldn’t be read. It has been left in place. Restore a household backup to continue saving.');
+        setStorageMessage(unreadableMessage);
       }
     } catch {
       setStorageMessage(storageUnavailable);
@@ -40,22 +46,50 @@ export default function OurShow() {
   }, []);
 
   useEffect(() => {
-    if (!ready || !canSave) return;
+    if (!ready) return;
+    const pending = canSave && state !== synced.current;
+    const conflict = pending && synced.current !== null;
+    const today = forLocalDay(state);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(state));
-      setStorageMessage('');
+      const result = syncHousehold(localStorage, snapshot.current, pending ? today : undefined);
+      snapshot.current = result.current;
+      if (result.incoming === null) {
+        setCanSave(false);
+        setStorageMessage(unreadableMessage);
+      } else if (result.incoming) {
+        const next = result.incoming;
+        synced.current = next;
+        setState(next);
+        setCanSave(true);
+        if (next.onboarding !== state.onboarding) setPage(next.onboarding === 'done' ? 'tonight' : 'browse');
+        setStorageMessage(conflict ? 'Another tab changed this household. Your last edit was not saved. Please try again.' : '');
+        announce('Household updated in another tab.');
+      } else if (pending) {
+        synced.current = today;
+        if (today !== state) setState(today);
+        setStorageMessage('');
+      }
     } catch {
       setStorageMessage(storageUnavailable);
     }
-  }, [state, ready, canSave]);
+  }, [state, ready, canSave, refresh]);
 
   useEffect(() => {
+    function checkStorage() {
+      setRefresh(value => value + 1);
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === storageKey || event.key === null) checkStorage();
+    }
     function refreshDay() {
+      checkStorage();
       setState(current => forLocalDay(current));
     }
+    window.addEventListener('storage', onStorage);
     window.addEventListener('focus', refreshDay);
     document.addEventListener('visibilitychange', refreshDay);
     return () => {
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', refreshDay);
       document.removeEventListener('visibilitychange', refreshDay);
     };
@@ -100,32 +134,34 @@ export default function OurShow() {
     focusScreen();
   }
 
-  function setPreference(show: string, viewer: number, preference: Preference) {
-    setState(current => {
-      const entry = current.shelf[show];
-      return { ...current, shelf: { ...current.shelf, [show]: {
-        ...entry, preferences: { ...entry.preferences, [viewer]: preference }
-      } } };
-    });
-  }
-
-  function setProgress(show: string, viewer: number, progress: Progress) {
-    setState(current => {
-      const entry = current.shelf[show];
-      return { ...current, shelf: { ...current.shelf, [show]: {
-        ...entry, progress: { ...entry.progress, [viewer]: progress }
-      } } };
-    });
-  }
-
   async function restore(file: File): Promise<string> {
     if (file.size > 5_000_000) return 'Choose an Our Show JSON backup smaller than 5 MB.';
+    const retry = 'Household changed in another tab. Please choose the backup again.';
+    const beforeRead = snapshot.current;
     const restored = decodeHousehold(await file.text());
+    if (snapshot.current !== beforeRead) return retry;
     if (!restored) return 'That file is not a valid Our Show household backup.';
-    if ((state.onboarding === 'done' || state.services.length > 0 || Object.keys(state.shelf).length > 0 || !canSave)
-      && !window.confirm('Replace the household on this browser with this backup?')) return 'The current household was kept.';
+    if (state.onboarding === 'done' || state.services.length > 0 || Object.keys(state.shelf).length > 0 || !canSave) {
+      if (!window.confirm('Replace the household on this browser with this backup?')) return 'The current household was kept.';
+      // Chromium can still expose the pre-dialog storage cache in the task that opened confirm.
+      // Yield before the synchronous check and write so queued cross-tab updates can arrive.
+      await new Promise(resolve => window.setTimeout(resolve, 0));
+      if (snapshot.current !== beforeRead) return retry;
+    }
 
-    setState(restored);
+    const next = forLocalDay(restored);
+    try {
+      const result = syncHousehold(localStorage, beforeRead, next);
+      if (result.incoming !== undefined) {
+        setRefresh(value => value + 1);
+        return retry;
+      }
+      snapshot.current = result.current;
+      synced.current = next;
+    } catch {
+      return 'This browser couldn’t save the backup. Your household was not replaced.';
+    }
+    setState(next);
     setCanSave(true);
     setStorageMessage('');
     setPage(restored.onboarding === 'done' ? 'tonight' : restored.onboarding);
@@ -165,7 +201,11 @@ export default function OurShow() {
           setState(current => removeShow(current, id));
           announce('Removed from your shelf.');
           focusScreen();
-        }} onPreference={setPreference} onProgress={setProgress} />,
+        }}
+          onPreference={(id, viewer, preference) =>
+            setState(current => updateViewerHistory(current, id, viewer, { preference }))}
+          onProgress={(id, viewer, progress) =>
+            setState(current => updateViewerHistory(current, id, viewer, { progress }))} />,
         settings: <HouseholdSettings state={state} onService={setService}
           onRename={(id, name) => setState(current => ({
             ...current, viewers: current.viewers.map(viewer => viewer.id === id ? { id, name } : viewer)
