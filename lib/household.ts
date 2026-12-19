@@ -1,3 +1,4 @@
+import { youtubeChannelUrl } from './youtube.ts';
 import catalog from './sample-catalog.json' with { type: 'json' };
 import { isTmdbImage, record, type Show } from './tv.ts';
 
@@ -22,6 +23,8 @@ export type Household = {
   watching: number[];
   shelf: Record<string, ShelfEntry>;
   titles: Record<string, Show>;
+  // Keep manual titles readable by older v2 clients. Null identifies a name-only channel.
+  youtubeChannels?: Record<string, string | null>;
   tonight: { day: string; passed: string[]; pick: string | null };
 };
 
@@ -73,13 +76,21 @@ function entry(value: unknown): value is ShelfEntry {
 }
 
 function storedTitle(id: string, value: unknown): boolean {
-  return (id.startsWith('tmdb:') || id.startsWith('manual:')) && titleId.test(id)
-    && record(value) && value.id === id
-    && typeof value.title === 'string' && !!value.title.trim() && value.title.length <= 200
+  if (!titleId.test(id) || !record(value) || value.id !== id || value.service !== undefined
+    || typeof value.title !== 'string' || !value.title.trim() || value.title.length > 200) return false;
+
+  if (value.kind === 'channel') {
+    return id.startsWith('manual:') && value.title.length <= 120
+      && value.firstAirYear === undefined && value.overview === undefined && value.artwork === undefined
+      && (value.channelUrl === undefined || (typeof value.channelUrl === 'string'
+        && youtubeChannelUrl(value.channelUrl) === value.channelUrl));
+  }
+
+  return (id.startsWith('tmdb:') || id.startsWith('manual:')) && value.channelUrl === undefined
     && (value.firstAirYear === undefined || (typeof value.firstAirYear === 'string' && /^\d{4}$/.test(value.firstAirYear)))
     && (value.overview === undefined || (typeof value.overview === 'string' && value.overview.length <= 2000))
     && (value.artwork === undefined || (strings(value.artwork) && value.artwork.length <= 2 && value.artwork.every(isTmdbImage)))
-    && value.service === undefined && value.kind === undefined;
+    && value.kind === undefined;
 }
 
 /** Read the deployed POC's record or the current format without mutating either. */
@@ -108,7 +119,26 @@ export function decodeHousehold(raw: string, day = localDay()): Household | null
     if (!record(titles) || !Object.entries(titles).every(([id, value]) => storedTitle(id, value))
       || !Object.keys(parsed.shelf).every(id => sampleById.has(id) || Object.hasOwn(titles, id))) return null;
     const onboarding = parsed.onboarding === 'done' ? 'done' : 'browse';
-    return forLocalDay({ ...parsed, onboarding, titles } as Household, day);
+    const state = { ...parsed, onboarding, titles } as Household;
+    const channels: Record<string, string | null> = {};
+    // Accept the initial PR's inline records as well as old backups without metadata.
+    for (const [id, show] of Object.entries(state.titles)) {
+      if (show.kind !== 'channel') continue;
+      state.titles[id] = { id, title: show.title };
+      if (Object.hasOwn(state.shelf, id)) channels[id] = show.channelUrl ?? null;
+    }
+    if (record(state.youtubeChannels)) {
+      for (const [id, url] of Object.entries(state.youtubeChannels)) {
+        // An older client can remove a title without knowing about this map.
+        if (!Object.hasOwn(state.shelf, id)) continue;
+        if (!id.startsWith('manual:') && sampleById.get(id)?.kind !== 'channel') continue;
+        // A broken optional link must not hide the channel or the rest of the household.
+        channels[id] = typeof url === 'string' ? youtubeChannelUrl(url) ?? null : null;
+      }
+    }
+    if (Object.keys(channels).length) state.youtubeChannels = channels;
+    else delete state.youtubeChannels;
+    return forLocalDay(state, day);
   } catch {
     return null;
   }
@@ -124,11 +154,16 @@ export function loadHousehold(storage: Pick<Storage, 'getItem'>, day = localDay(
 
 export function showById(state: Household, id: string | null | undefined): Show | undefined {
   if (!id) return undefined;
-  return sampleById.get(id) ?? state.titles[id];
+  const show = sampleById.get(id) ?? state.titles[id];
+  const url = state.youtubeChannels?.[id];
+  if (!show || url === undefined) return show;
+  return { ...show, kind: 'channel', ...(url && { channelUrl: url }) };
 }
 
 export function shelfShows(state: Household): Show[] {
-  return [...sampleShows, ...Object.values(state.titles)].filter(show => Object.hasOwn(state.shelf, show.id));
+  return [...sampleShows, ...Object.values(state.titles)]
+    .filter(show => Object.hasOwn(state.shelf, show.id))
+    .map(show => showById(state, show.id)!);
 }
 
 function normalizedTitle(title: string): string {
@@ -137,7 +172,11 @@ function normalizedTitle(title: string): string {
 
 export function findSavedShow(state: Household, show: Show): Show | undefined {
   if (Object.hasOwn(state.shelf, show.id)) return showById(state, show.id);
-  if (show.kind === 'channel') return undefined;
+  if (show.kind === 'channel') {
+    return shelfShows(state).find(saved => saved.kind === 'channel'
+      && (normalizedTitle(saved.title) === normalizedTitle(show.title)
+        || (!!show.channelUrl && show.channelUrl === saved.channelUrl)));
+  }
 
   // External IDs distinguish remakes. For entries without one, compare the title and known year.
   return shelfShows(state).find(saved =>
@@ -149,9 +188,12 @@ export function findSavedShow(state: Household, show: Show): Show | undefined {
 
 export function addShow(state: Household, show: Show): Household {
   if (findSavedShow(state, show)) return state;
+  const channel = show.kind === 'channel';
+  const title = channel ? { id: show.id, title: show.title } : show;
   return {
     ...state,
-    titles: sampleById.has(show.id) ? state.titles : { ...state.titles, [show.id]: show },
+    titles: sampleById.has(show.id) ? state.titles : { ...state.titles, [show.id]: title },
+    ...(channel && { youtubeChannels: { ...state.youtubeChannels, [show.id]: show.channelUrl ?? null } }),
     shelf: { ...state.shelf, [show.id]: { preferences: {}, progress: {} } }
   };
 }
@@ -163,11 +205,33 @@ export function manualShow(title: string): Show | null {
   return { id: 'manual:' + id, title: cleaned };
 }
 
+export function manualChannel(name: string, link = ''): Show | string {
+  const show = manualShow(name);
+  if (!show) return 'Enter a channel name between 1 and 120 characters.';
+  const channelUrl = youtubeChannelUrl(link);
+  if (link.trim() && !channelUrl) return 'Enter a YouTube channel link or @handle, or leave it blank.';
+  return { ...show, kind: 'channel', ...(channelUrl && { channelUrl }) };
+}
+
+export function linkChannel(state: Household, id: string, input: string): Household | string {
+  const show = showById(state, id);
+  if (!Object.hasOwn(state.shelf, id) || show?.kind !== 'channel') return 'Choose a saved channel.';
+  const url = youtubeChannelUrl(input);
+  if (!url) return 'Enter a YouTube channel link or @handle.';
+  if (shelfShows(state).some(other => other.id !== id && other.channelUrl === url)) {
+    return 'Another channel already uses this link.';
+  }
+  return { ...state, youtubeChannels: { ...state.youtubeChannels, [id]: url } };
+}
+
 export function removeShow(state: Household, id: string): Household {
   const { [id]: removedEntry, ...shelf } = state.shelf;
   const { [id]: removedTitle, ...titles } = state.titles;
+  const { youtubeChannels = {}, ...rest } = state;
+  const { [id]: removedLink, ...channels } = youtubeChannels;
   return {
-    ...state, titles, shelf,
+    ...rest, titles, shelf,
+    ...(Object.keys(channels).length && { youtubeChannels: channels }),
     tonight: {
       ...state.tonight,
       pick: state.tonight.pick === id ? null : state.tonight.pick,

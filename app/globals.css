@@ -329,6 +329,7 @@ nav [aria-current="page"]::after {
   background: var(--tile);
   border-radius: 12px;
 }
+.channel-add form { grid-template-columns: minmax(0, 1fr); }
 .manual-add form .small { grid-column: 1 / -1; }
 .manual-add form .small:empty, .backup-controls .small:empty { display: none; }
 

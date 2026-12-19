@@ -98,14 +98,14 @@ function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick,
     show: Show; summary: string; confirmed: boolean; selected: string[]; seriesId?: number;
   }) {
   const availability = useWatchAvailability(seriesId);
-  const hint = watchHint(selected, availability);
+  const hint = show.kind === 'channel' ? undefined : watchHint(selected, availability);
   const watchLink = confirmed && availability?.link;
 
   return <>
     <div className="hero-copy">
       <p>{summary}</p>
       <div className="small tonight-meta">
-        {show.kind === 'channel' ? 'Saved channel' : show.firstAirYear}
+        {show.kind === 'channel' ? 'YouTube channel' : show.firstAirYear}
         {hint && <span aria-live="polite">{hint.text}</span>}
       </div>
     </div>
@@ -113,6 +113,9 @@ function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick,
       <Button className="primary" onClick={() => onPick(show)}>Let’s watch</Button>
       <Button onClick={() => onPass(show)}>Not tonight</Button>
     </>}</div>
+    {confirmed && show.kind === 'channel' && show.channelUrl && <div className="small watch-credit">
+      <a className="watch-link" href={show.channelUrl}>Open in YouTube</a>
+    </div>}
     {(watchLink || hint?.matched) && <div className="small watch-credit">
       {watchLink && <a className="watch-link" href={watchLink}>Check where to watch</a>}
       <span>Availability data from <a href="https://www.justwatch.com/us">JustWatch</a></span>

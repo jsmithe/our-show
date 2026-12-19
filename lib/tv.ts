@@ -6,6 +6,7 @@ export type Show = {
   artwork?: string[];
   service?: string;
   kind?: 'channel';
+  channelUrl?: string;
 };
 
 const imageRoot = 'https://image.tmdb.org/t/p/';

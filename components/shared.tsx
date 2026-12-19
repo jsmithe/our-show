@@ -19,7 +19,7 @@ export function Artwork({ show, className, source = show.artwork?.[0] }: {
 }
 
 export function ShowMeta({ show }: { show: Show }) {
-  return [show.kind === 'channel' ? 'Saved channel' : show.firstAirYear,
+  return [show.firstAirYear,
     show.service ? show.service + ' (sample)' : 'Availability unknown'].filter(Boolean).join(' · ');
 }
 

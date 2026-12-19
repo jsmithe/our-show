@@ -39,6 +39,10 @@ Backups contain household names and preferences. They stay in the browser unless
 - Tonight uses current JustWatch listings from TMDB to show matching U.S. subscriptions. The confirmed pick can link to TMDB’s Watch page. Listings are series-level hints, and service selections stay in the browser. Search availability remains unknown and sample labels elsewhere stay marked as sample data.
 - Search uses a short upstream timeout, a 15-minute server fetch cache, a per-client limit, and a per-instance limit. These limits are best effort on serverless instances.
 - Tonight preferences and progress are per viewer. A pass or confirmed pick applies to the current local day. Household data is local to this browser, with no account or cloud sync.
-- Existing YouTube channels can still appear on the Shelf and in Tonight. Channel search and adding channels are future enhancements.
+- In **Add our shows**, expand **Add a YouTube channel** and enter a name. Optionally paste an @handle or a YouTube channel link (including /channel/, /c/ and /user/ links). Set preferences and progress on the Shelf as usual. Confirm a linked channel in Tonight to **Open in YouTube** and choose a video there. No YouTube account or API key is needed to add a channel.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. [TMDB attribution](https://www.themoviedb.org/about/logos-attribution) · [Lucide icon license](public/artwork/icons/LICENSE)
+
+### Channel links and older browsers
+
+Open a channel on the Shelf to add or correct its link without losing viewer history. The v2 household keeps manual titles readable by older builds. Its optional `youtubeChannels` map stores a canonical URL or `null` for a name-only channel, keyed by title ID. Older builds display new channels as ordinary manual titles and preserve the map on save and backup. Removing a title there leaves orphan metadata that the channel-aware reader drops. Keep the original title to preserve its ID and history.
