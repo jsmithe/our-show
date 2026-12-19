@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   addShow, changeDecision, emptyHousehold, forLocalDay, legacyKey, loadHousehold,
-  starterShows, storageKey, syncHousehold
+  removeShow, removeViewer, starterShows, storageKey, syncHousehold, updateViewerHistory
 } from '../lib/household.ts';
 
 const day = '2026-12-19';
@@ -62,4 +62,15 @@ test('rollover in a stale tab keeps newer additions and clears only yesterday’
   const result = syncHousehold(storage, initial.current, forLocalDay(old, tomorrow), tomorrow);
   assert.deepEqual(result.incoming, forLocalDay(updated, tomorrow));
   assert.equal(storage.writes, 2);
+});
+
+test('queued viewer edits cannot recreate a removed title or viewer history', () => {
+  const saved = addShow(emptyHousehold(day), first);
+  const rated = updateViewerHistory(saved, first.id, 1, { preference: 'love' });
+  const watched = updateViewerHistory(rated, first.id, 1, { progress: 'started' });
+  assert.deepEqual(watched.shelf[first.id], { preferences: { 1: 'love' }, progress: { 1: 'started' } });
+  for (const latest of [removeShow(watched, first.id), removeViewer(watched, 1)]) {
+    assert.equal(updateViewerHistory(latest, first.id, 1, { preference: 'okay' }), latest);
+    assert.equal(updateViewerHistory(latest, first.id, 1, { progress: 'finished' }), latest);
+  }
 });

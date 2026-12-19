@@ -254,6 +254,17 @@ export function removeShow(state: Household, id: string): Household {
   };
 }
 
+// The other tab may have removed either ID since the control was rendered.
+export function updateViewerHistory(state: Household, id: string, viewer: number,
+  edit: { preference: Preference } | { progress: Progress }): Household {
+  if (!Object.hasOwn(state.shelf, id) || !state.viewers.some(item => item.id === viewer)) return state;
+  const entry = state.shelf[id];
+  const updated = 'preference' in edit
+    ? { ...entry, preferences: { ...entry.preferences, [viewer]: edit.preference } }
+    : { ...entry, progress: { ...entry.progress, [viewer]: edit.progress } };
+  return { ...state, shelf: { ...state.shelf, [id]: updated } };
+}
+
 export function removeViewer(state: Household, id: number): Household {
   if (state.viewers.length <= 1) return state;
   const viewers = state.viewers.filter(viewer => viewer.id !== id);

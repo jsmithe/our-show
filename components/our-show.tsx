@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   addShow, changeDecision, decodeHousehold, emptyHousehold, findSavedShow, forLocalDay, loadHousehold,
-  linkChannel, localDay, removeShow, removeViewer, storageKey, syncHousehold, type Household, type Preference, type Progress
+  linkChannel, localDay, removeShow, removeViewer, storageKey, syncHousehold, updateViewerHistory, type Household
 } from '../lib/household';
 import type { Show } from '../lib/tv';
 import Browse from './browse';
@@ -134,34 +134,34 @@ export default function OurShow() {
     focusScreen();
   }
 
-  function setPreference(show: string, viewer: number, preference: Preference) {
-    setState(current => {
-      const entry = current.shelf[show];
-      return { ...current, shelf: { ...current.shelf, [show]: {
-        ...entry, preferences: { ...entry.preferences, [viewer]: preference }
-      } } };
-    });
-  }
-
-  function setProgress(show: string, viewer: number, progress: Progress) {
-    setState(current => {
-      const entry = current.shelf[show];
-      return { ...current, shelf: { ...current.shelf, [show]: {
-        ...entry, progress: { ...entry.progress, [viewer]: progress }
-      } } };
-    });
-  }
-
   async function restore(file: File): Promise<string> {
     if (file.size > 5_000_000) return 'Choose an Our Show JSON backup smaller than 5 MB.';
+    const retry = 'Household changed in another tab. Please choose the backup again.';
     const beforeRead = snapshot.current;
     const restored = decodeHousehold(await file.text());
-    if (snapshot.current !== beforeRead) return 'Household changed in another tab. Please choose the backup again.';
+    if (snapshot.current !== beforeRead) return retry;
     if (!restored) return 'That file is not a valid Our Show household backup.';
-    if ((state.onboarding === 'done' || state.services.length > 0 || Object.keys(state.shelf).length > 0 || !canSave)
-      && !window.confirm('Replace the household on this browser with this backup?')) return 'The current household was kept.';
+    if (state.onboarding === 'done' || state.services.length > 0 || Object.keys(state.shelf).length > 0 || !canSave) {
+      if (!window.confirm('Replace the household on this browser with this backup?')) return 'The current household was kept.';
+      // Chromium can still expose the pre-dialog storage cache in the task that opened confirm.
+      // Yield before the synchronous check and write so queued cross-tab updates can arrive.
+      await new Promise(resolve => window.setTimeout(resolve, 0));
+      if (snapshot.current !== beforeRead) return retry;
+    }
 
-    setState(restored);
+    const next = forLocalDay(restored);
+    try {
+      const result = syncHousehold(localStorage, beforeRead, next);
+      if (result.incoming !== undefined) {
+        setRefresh(value => value + 1);
+        return retry;
+      }
+      snapshot.current = result.current;
+      synced.current = next;
+    } catch {
+      return 'This browser couldn’t save the backup. Your household was not replaced.';
+    }
+    setState(next);
     setCanSave(true);
     setStorageMessage('');
     setPage(restored.onboarding === 'done' ? 'tonight' : restored.onboarding);
@@ -201,7 +201,11 @@ export default function OurShow() {
           setState(current => removeShow(current, id));
           announce('Removed from your shelf.');
           focusScreen();
-        }} onPreference={setPreference} onProgress={setProgress} />,
+        }}
+          onPreference={(id, viewer, preference) =>
+            setState(current => updateViewerHistory(current, id, viewer, { preference }))}
+          onProgress={(id, viewer, progress) =>
+            setState(current => updateViewerHistory(current, id, viewer, { progress }))} />,
         settings: <HouseholdSettings state={state} onService={setService}
           onRename={(id, name) => setState(current => ({
             ...current, viewers: current.viewers.map(viewer => viewer.id === id ? { id, name } : viewer)
