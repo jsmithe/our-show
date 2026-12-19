@@ -12,12 +12,11 @@ The [README](../README.md) describes the current main-branch implementation. The
 - Tonight is the primary returning-household experience. Familiar saved titles are suggested for participating viewers; unknown preferences remain distinct from dislikes. Pass, undo, confirm, and reopen are supported. Tonight decisions apply to the current local calendar day, not permanent preferences.
 - Household preferences and watch progress are per viewer. Saved title metadata and stable IDs, household settings, and backups are local to the browser. No accounts or cloud sync.
 - Household supports five optional U.S. subscriptions: Netflix, Prime Video, Disney+, Hulu, and Paramount+. Tonight and the confirmed pick show qualified series-level subscription hints from TMDB/JustWatch, not verified playback entitlement. Unknown availability does not exclude a show, and provider data does not change recommendation order. Search availability remains unknown.
-- Existing saved YouTube channels remain usable in Shelf and Tonight. Adding or searching for new channels is not implemented.
+- Families can add a familiar YouTube channel by name, optionally with a link or @handle. Tonight recommends the channel alongside TV shows. Families choose the individual video on YouTube.
 - The Next.js/TypeScript app targets Vercel; the former static GitHub Pages app is historical. Migration and backup restore preserve existing household data.
 
 ### Next work and product questions
 
-- [Issue #8](https://github.com/jsmithe/our-show/issues/8) tracks YouTube channel discovery as a separate Shelf workflow. A channel remains a valid Tonight pick without selecting a specific video.
 - Conduct a real family couch test: start with an empty shelf, gather familiar titles, and try Tonight when the kids disagree. Record friction, whether an older suggestion prompts recognition, and whether the family chooses before the parent supplies a compromise. Production deployment smoke testing after the streaming change is also pending confirmation.
 - Evaluate whether Tonight already solves the compromise problem sufficiently or needs an explicit optional competing-show workflow.
 - Keep split-vote reminders, recent-viewing fatigue, fairness/turn-taking, and a separate **Try something new** discovery flow as exploratory ideas, not approved implementation commitments.
