@@ -84,7 +84,7 @@ test('v2 stores plain manual titles, preserves links through old edits and prune
   assert.deepEqual(decodeHousehold(JSON.stringify({ ...removed, youtubeChannels: linked.youtubeChannels }), day), removed);
 });
 
-test('legacy channel links reject collisions, invalid destinations and TV targets', () => {
+test('legacy channel links reject collisions and invalid destinations', () => {
   const state = addShow(emptyHousehold(day), channel('River', '@RiverTV'));
   const id = 'sample-scishow';
   state.shelf[id] = { preferences: { 1: 'love' }, progress: { 2: 'finished' } };
@@ -94,10 +94,6 @@ test('legacy channel links reject collisions, invalid destinations and TV target
   assert(typeof linked !== 'string');
   assert.deepEqual(linked.shelf, state.shelf);
   assert.deepEqual(decodeHousehold(JSON.stringify(linked), day), linked);
-  for (const [target, url] of [[id, 'javascript:alert(1)'], ['mock-1', 'https://www.youtube.com/@abc']]) {
-    state.shelf['mock-1'] = { preferences: {}, progress: {} };
-    assert.equal(decodeHousehold(JSON.stringify({ ...state, youtubeChannels: { [target]: url } }), day), null);
-  }
 });
 
 test('inline PR backups keep viewer history across the daily decision reset', () => {
@@ -112,4 +108,33 @@ test('inline PR backups keep viewer history across the daily decision reset', ()
   assert.deepEqual(decodeHousehold(inline, tomorrow), {
     ...state, tonight: { day: tomorrow, passed: [], pick: null }
   });
+});
+
+test('damaged optional metadata never hides valid titles, history or decisions', () => {
+  const show = channel('River');
+  const other = channel('Sky', '@Sky');
+  const state = addShow(addShow(emptyHousehold(day), show), other);
+  state.shelf[show.id] = { preferences: { 1: 'love' }, progress: { 2: 'started' } };
+  state.shelf['mock-1'] = { preferences: {}, progress: {} };
+  state.tonight = { day, passed: ['mock-1'], pick: show.id };
+  const restore = (youtubeChannels: unknown) => decodeHousehold(JSON.stringify({ ...state, youtubeChannels }), day);
+  const { youtubeChannels, ...base } = state;
+  for (const broken of [null, [], 'invalid', 42]) assert.deepEqual(restore(broken), base);
+  for (const bad of [false, {}, 'javascript:alert(1)', 'https://youtube.com.evil.org/@abc', 'youtube.com/watch?v=abc']) {
+    const restored = restore({ ...youtubeChannels, [show.id]: bad, 'mock-1': other.channelUrl })!;
+    assert.deepEqual(restored, state);
+    assert.deepEqual(shelfShows(restored).find(item => item.id === show.id), show);
+  }
+  assert.equal(decodeHousehold(JSON.stringify({ ...state, viewers: [] }), day), null);
+});
+
+test('Unicode handles survive save, reload, legacy spelling and duplicate checks', () => {
+  const show = channel('River', '@T\u0308');
+  assert.equal(show.channelUrl, 'https://www.youtube.com/@\u1e97');
+  const saved = addShow(emptyHousehold(day), show);
+  const restored = decodeHousehold(JSON.stringify(saved), day)!;
+  assert.deepEqual(restored, saved);
+  assert.equal(addShow(restored, channel('Other', '@\u1e97')), restored);
+  const backup = { ...saved, youtubeChannels: { [show.id]: 'https://www.youtube.com/@t\u0308' } };
+  assert.deepEqual(decodeHousehold(JSON.stringify(backup), day), saved);
 });

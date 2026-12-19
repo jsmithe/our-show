@@ -14,7 +14,7 @@ export function youtubeChannelUrl(input: string): string | undefined {
   }
 
   if (/^@[\p{L}\p{N}][\p{L}\p{M}\p{N}_.·-]*$/u.test(path)) {
-    return root + path.normalize('NFC').toLowerCase();
+    return root + path.normalize('NFC').toLowerCase().normalize('NFC');
   }
   // Channel IDs are case-sensitive.
   if (/^channel\/UC[\w-]{22}$/.test(path) || /^(?:c|user)\/[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]*$/u.test(path)) {

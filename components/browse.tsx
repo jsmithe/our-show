@@ -30,7 +30,7 @@ function AddChannel({ state, onAdd }: { state: Household; onAdd: (show: Show) =>
     setMessage(channel.title + ' was added to your shelf.');
   }
 
-  return <details className="manual-add">
+  return <details className="manual-add channel-add">
     <summary>Add a YouTube channel</summary>
     <form onSubmit={submit} onChange={() => setMessage('')}>
       <label className="field">Channel name

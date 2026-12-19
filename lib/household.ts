@@ -127,14 +127,13 @@ export function decodeHousehold(raw: string, day = localDay()): Household | null
       state.titles[id] = { id, title: show.title };
       if (Object.hasOwn(state.shelf, id)) channels[id] = show.channelUrl ?? null;
     }
-    if (state.youtubeChannels !== undefined) {
-      if (!record(state.youtubeChannels)) return null;
+    if (record(state.youtubeChannels)) {
       for (const [id, url] of Object.entries(state.youtubeChannels)) {
         // An older client can remove a title without knowing about this map.
         if (!Object.hasOwn(state.shelf, id)) continue;
-        if (!id.startsWith('manual:') && sampleById.get(id)?.kind !== 'channel') return null;
-        if (url !== null && (typeof url !== 'string' || youtubeChannelUrl(url) !== url)) return null;
-        channels[id] = url;
+        if (!id.startsWith('manual:') && sampleById.get(id)?.kind !== 'channel') continue;
+        // A broken optional link must not hide the channel or the rest of the household.
+        channels[id] = typeof url === 'string' ? youtubeChannelUrl(url) ?? null : null;
       }
     }
     if (Object.keys(channels).length) state.youtubeChannels = channels;
