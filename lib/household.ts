@@ -23,6 +23,8 @@ export type Household = {
   watching: number[];
   shelf: Record<string, ShelfEntry>;
   titles: Record<string, Show>;
+  // Keep manual titles readable by older v2 clients. Null identifies a name-only channel.
+  youtubeChannels?: Record<string, string | null>;
   tonight: { day: string; passed: string[]; pick: string | null };
 };
 
@@ -117,7 +119,27 @@ export function decodeHousehold(raw: string, day = localDay()): Household | null
     if (!record(titles) || !Object.entries(titles).every(([id, value]) => storedTitle(id, value))
       || !Object.keys(parsed.shelf).every(id => sampleById.has(id) || Object.hasOwn(titles, id))) return null;
     const onboarding = parsed.onboarding === 'done' ? 'done' : 'browse';
-    return forLocalDay({ ...parsed, onboarding, titles } as Household, day);
+    const state = { ...parsed, onboarding, titles } as Household;
+    const channels: Record<string, string | null> = {};
+    // Accept the initial PR's inline records as well as old backups without metadata.
+    for (const [id, show] of Object.entries(state.titles)) {
+      if (show.kind !== 'channel') continue;
+      state.titles[id] = { id, title: show.title };
+      if (Object.hasOwn(state.shelf, id)) channels[id] = show.channelUrl ?? null;
+    }
+    if (state.youtubeChannels !== undefined) {
+      if (!record(state.youtubeChannels)) return null;
+      for (const [id, url] of Object.entries(state.youtubeChannels)) {
+        // An older client can remove a title without knowing about this map.
+        if (!Object.hasOwn(state.shelf, id)) continue;
+        if (!id.startsWith('manual:') && sampleById.get(id)?.kind !== 'channel') return null;
+        if (url !== null && (typeof url !== 'string' || youtubeChannelUrl(url) !== url)) return null;
+        channels[id] = url;
+      }
+    }
+    if (Object.keys(channels).length) state.youtubeChannels = channels;
+    else delete state.youtubeChannels;
+    return forLocalDay(state, day);
   } catch {
     return null;
   }
@@ -133,11 +155,16 @@ export function loadHousehold(storage: Pick<Storage, 'getItem'>, day = localDay(
 
 export function showById(state: Household, id: string | null | undefined): Show | undefined {
   if (!id) return undefined;
-  return sampleById.get(id) ?? state.titles[id];
+  const show = sampleById.get(id) ?? state.titles[id];
+  const url = state.youtubeChannels?.[id];
+  if (!show || url === undefined) return show;
+  return { ...show, kind: 'channel', ...(url && { channelUrl: url }) };
 }
 
 export function shelfShows(state: Household): Show[] {
-  return [...sampleShows, ...Object.values(state.titles)].filter(show => Object.hasOwn(state.shelf, show.id));
+  return [...sampleShows, ...Object.values(state.titles)]
+    .filter(show => Object.hasOwn(state.shelf, show.id))
+    .map(show => showById(state, show.id)!);
 }
 
 function normalizedTitle(title: string): string {
@@ -162,9 +189,12 @@ export function findSavedShow(state: Household, show: Show): Show | undefined {
 
 export function addShow(state: Household, show: Show): Household {
   if (findSavedShow(state, show)) return state;
+  const channel = show.kind === 'channel';
+  const title = channel ? { id: show.id, title: show.title } : show;
   return {
     ...state,
-    titles: sampleById.has(show.id) ? state.titles : { ...state.titles, [show.id]: show },
+    titles: sampleById.has(show.id) ? state.titles : { ...state.titles, [show.id]: title },
+    ...(channel && { youtubeChannels: { ...state.youtubeChannels, [show.id]: show.channelUrl ?? null } }),
     shelf: { ...state.shelf, [show.id]: { preferences: {}, progress: {} } }
   };
 }
@@ -184,11 +214,25 @@ export function manualChannel(name: string, link = ''): Show | string {
   return { ...show, kind: 'channel', ...(channelUrl && { channelUrl }) };
 }
 
+export function linkChannel(state: Household, id: string, input: string): Household | string {
+  const show = showById(state, id);
+  if (!Object.hasOwn(state.shelf, id) || show?.kind !== 'channel') return 'Choose a saved channel.';
+  const url = youtubeChannelUrl(input);
+  if (!url) return 'Enter a YouTube channel link or @handle.';
+  if (shelfShows(state).some(other => other.id !== id && other.channelUrl === url)) {
+    return 'Another channel already uses this link.';
+  }
+  return { ...state, youtubeChannels: { ...state.youtubeChannels, [id]: url } };
+}
+
 export function removeShow(state: Household, id: string): Household {
   const { [id]: removedEntry, ...shelf } = state.shelf;
   const { [id]: removedTitle, ...titles } = state.titles;
+  const { youtubeChannels = {}, ...rest } = state;
+  const { [id]: removedLink, ...channels } = youtubeChannels;
   return {
-    ...state, titles, shelf,
+    ...rest, titles, shelf,
+    ...(Object.keys(channels).length && { youtubeChannels: channels }),
     tonight: {
       ...state.tonight,
       pick: state.tonight.pick === id ? null : state.tonight.pick,

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   addShow, changeDecision, decodeHousehold, emptyHousehold, findSavedShow, forLocalDay, loadHousehold,
-  localDay, removeShow, removeViewer, storageKey, type Household, type Preference, type Progress
+  linkChannel, localDay, removeShow, removeViewer, storageKey, type Household, type Preference, type Progress
 } from '../lib/household';
 import type { Show } from '../lib/tv';
 import Browse from './browse';
@@ -156,7 +156,12 @@ export default function OurShow() {
       {storageMessage && <p className="storage-message small" role="alert">{storageMessage}</p>}
       {!ready ? <p>Loading Our Show…</p> : {
         browse: <Browse state={state} onAdd={add} onFinish={finish} onRestore={restore} />,
-        shelf: <Shelf state={state} onBrowse={browse} onRemove={id => {
+        shelf: <Shelf state={state} onBrowse={browse} onLink={(id, input) => {
+          const result = linkChannel(state, id, input);
+          if (typeof result === 'string') return result;
+          setState(result);
+          return 'Channel link saved.';
+        }} onRemove={id => {
           setState(current => removeShow(current, id));
           announce('Removed from your shelf.');
           focusScreen();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addShow, changeDecision, decodeHousehold, emptyHousehold, manualChannel, manualShow,
+  addShow, changeDecision, decodeHousehold, emptyHousehold, linkChannel, manualChannel, manualShow,
   rankedShows, removeShow, shelfShows
 } from '../lib/household.ts';
 import { watchSeriesId } from '../lib/watch-availability.ts';
@@ -24,7 +24,7 @@ test('channels need only a name and share viewer preferences, decisions and back
   const state = addShow(addShow(emptyHousehold(day), first), second);
   assert.deepEqual(state.shelf[first.id], { preferences: {}, progress: {} });
   state.shelf[second.id] = { preferences: { 1: 'love', 2: 'okay' }, progress: { 1: 'started' } };
-  assert.equal(rankedShows(state)[0].show, second);
+  assert.deepEqual(rankedShows(state)[0].show, second);
   const passed = changeDecision(state, { action: 'pass', id: first.id }, day);
   const picked = changeDecision(passed, { action: 'confirm', id: second.id }, day);
   assert.equal(picked.tonight.pick, second.id);
@@ -63,4 +63,53 @@ test('invalid names, videos and untrusted links cannot enter through forms or ba
     state.titles[show.id] = { ...show, channelUrl: link };
     assert.equal(decodeHousehold(JSON.stringify(state), day), null);
   }
+});
+
+test('v2 stores plain manual titles, preserves links through old edits and prunes orphan links', () => {
+  const show = channel('River');
+  const state = addShow(emptyHousehold(day), show);
+  assert.deepEqual(state.titles[show.id], { id: show.id, title: show.title });
+  assert.equal(state.youtubeChannels?.[show.id], null);
+  state.shelf[show.id] = { preferences: { 2: 'love' }, progress: { 1: 'started' } };
+  const picked = changeDecision(state, { action: 'confirm', id: show.id }, day);
+  const linked = linkChannel(picked, show.id, '@RiverTV');
+  assert(typeof linked !== 'string');
+  assert.deepEqual(linked, { ...picked, youtubeChannels: { [show.id]: 'https://www.youtube.com/@rivertv' } });
+  const edited = { ...linked, watching: [2] };
+  const restored = decodeHousehold(JSON.stringify(edited), day)!;
+  assert.deepEqual(restored, edited);
+  assert.equal(shelfShows(restored)[0].channelUrl, 'https://www.youtube.com/@rivertv');
+  const removed = removeShow(restored, show.id);
+  assert.equal(removed.youtubeChannels, undefined);
+  assert.deepEqual(decodeHousehold(JSON.stringify({ ...removed, youtubeChannels: linked.youtubeChannels }), day), removed);
+});
+
+test('legacy channel links reject collisions, invalid destinations and TV targets', () => {
+  const state = addShow(emptyHousehold(day), channel('River', '@RiverTV'));
+  const id = 'sample-scishow';
+  state.shelf[id] = { preferences: { 1: 'love' }, progress: { 2: 'finished' } };
+  assert.equal(typeof linkChannel(state, id, '@rivertv'), 'string');
+  assert.equal(typeof linkChannel(state, id, 'https://example.com'), 'string');
+  const linked = linkChannel(state, id, '@SciShowKids');
+  assert(typeof linked !== 'string');
+  assert.deepEqual(linked.shelf, state.shelf);
+  assert.deepEqual(decodeHousehold(JSON.stringify(linked), day), linked);
+  for (const [target, url] of [[id, 'javascript:alert(1)'], ['mock-1', 'https://www.youtube.com/@abc']]) {
+    state.shelf['mock-1'] = { preferences: {}, progress: {} };
+    assert.equal(decodeHousehold(JSON.stringify({ ...state, youtubeChannels: { [target]: url } }), day), null);
+  }
+});
+
+test('inline PR backups keep viewer history across the daily decision reset', () => {
+  const show = channel('River', '@RiverTV');
+  const state = addShow(emptyHousehold(day), show);
+  state.shelf[show.id] = { preferences: { 1: 'love' }, progress: { 2: 'finished' } };
+  state.shelf['mock-1'] = { preferences: {}, progress: {} };
+  state.tonight = { day, passed: ['mock-1'], pick: show.id };
+  const inline = JSON.stringify({ ...state, titles: { [show.id]: show }, youtubeChannels: undefined });
+  assert.deepEqual(decodeHousehold(inline, day), state);
+  const tomorrow = '2026-12-18';
+  assert.deepEqual(decodeHousehold(inline, tomorrow), {
+    ...state, tonight: { day: tomorrow, passed: [], pick: null }
+  });
 });
