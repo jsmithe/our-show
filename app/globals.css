@@ -200,6 +200,8 @@ nav [aria-current="page"]::after {
   font-weight: 800;
   overflow-wrap: anywhere;
 }
+/* Leave room for the sticky action and focus outline when tabbing through the catalog. */
+html:has(.catalog-footer) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 .catalog-footer { position: sticky; bottom: 0; z-index: 1; padding: 8px 0 max(8px, env(safe-area-inset-bottom)); background: var(--paper); }
 .shelf-list { display: grid; gap: 12px; margin-top: 18px; }
 .shelf-title { padding: 5px 12px 8px; border-radius: 14px; border: 1px solid var(--line); background: #fffaf3; }
