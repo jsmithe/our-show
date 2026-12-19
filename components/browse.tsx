@@ -66,6 +66,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
     setManualMessage(show.title + ' was added to your shelf.');
   }
 
+  const savedCount = Object.keys(state.shelf).length;
   const status = search.status === 'loading' ? 'Searching for TV shows…'
     : search.status === 'error' ? search.message
     : search.status === 'done' ? (search.results.length
@@ -135,7 +136,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
       <BackupControls onImport={onRestore} />
       <div className="catalog-footer">
         <Button className="primary wide" onClick={onFinish}>
-          {Object.keys(state.shelf).length ? 'Go to Tonight' : 'Continue with an empty shelf'}
+          {savedCount ? `Go to Tonight · ${savedCount} saved` : 'Continue with an empty shelf'}
         </Button>
       </div>
     </>}
