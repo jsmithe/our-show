@@ -6,6 +6,7 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/discover38.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
