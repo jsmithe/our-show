@@ -9,6 +9,10 @@ export type Show = {
   channelUrl?: string;
 };
 
+export function titleWithYear(show: Show): string {
+  return show.firstAirYear ? `${show.title} (${show.firstAirYear})` : show.title;
+}
+
 const imageRoot = 'https://image.tmdb.org/t/p/';
 const imageFile = /^\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/i;
 
