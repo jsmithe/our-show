@@ -17,7 +17,7 @@ const storageUnavailable = 'This browser couldn’t save your household. Downloa
 
 const unreadableMessage = 'The stored household couldn’t be read. It has been left in place. Restore a household backup to continue saving.';
 
-export default function OurShow() {
+export default function OurShow({ familyBrowse }: { familyBrowse: boolean }) {
   const [state, setState] = useState<Household>(() => emptyHousehold());
   const [ready, setReady] = useState(false);
   const [canSave, setCanSave] = useState(true);
@@ -191,7 +191,7 @@ export default function OurShow() {
     <main ref={screen} className={pageClass} tabIndex={-1}>
       {storageMessage && <p className="storage-message small" role="alert">{storageMessage}</p>}
       {!ready ? <p>Loading Our Show…</p> : {
-        browse: <Browse state={state} onAdd={add} onFinish={finish} onRestore={restore} />,
+        browse: <Browse familyBrowse={familyBrowse} state={state} onAdd={add} onFinish={finish} onRestore={restore} />,
         shelf: <Shelf state={state} onBrowse={browse} onLink={(id, input) => {
           const result = linkChannel(state, id, input);
           if (typeof result === 'string') return result;

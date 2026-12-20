@@ -45,7 +45,8 @@ function AddChannel({ state, onAdd }: { state: Household; onAdd: (show: Show) =>
   </details>;
 }
 
-export default function Browse({ state, onAdd, onFinish, onRestore }: {
+export default function Browse({ familyBrowse, state, onAdd, onFinish, onRestore }: {
+  familyBrowse: boolean;
   state: Household;
   onAdd: (show: Show) => void;
   onFinish: () => void;
@@ -55,12 +56,39 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
   const [manualTitle, setManualTitle] = useState('');
   const [manualMessage, setManualMessage] = useState('');
   const [search, setSearch] = useState<Search>({ status: 'idle' });
+  const [family, setFamily] = useState<Search>({ status: 'idle' });
+  const browsing = family.status !== 'idle';
+  const input = useRef<HTMLInputElement>(null);
   const manual = useRef<HTMLDetailsElement>(null);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
 
+  function backToSearch() {
+    active.current?.abort();
+    setFamily({ status: 'idle' });
+    input.current?.focus();
+  }
+
+  async function browseFamily() {
+    active.current?.abort();
+    const request = new AbortController();
+    active.current = request;
+    if (search.status === 'loading') setSearch({ status: 'idle' });
+    setFamily({ status: 'loading' });
+    try {
+      const response = await fetch('/api/tv/family', { signal: request.signal });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!Array.isArray(data?.results)) throw new Error();
+      if (!request.signal.aborted) setFamily({ status: 'done', results: data.results });
+    } catch {
+      if (!request.signal.aborted) setFamily({ status: 'error', message: 'Browse is unavailable. Try TV search.' });
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setFamily({ status: 'idle' });
     const title = query.trim();
     active.current?.abort();
     if (title.length < 2) {
@@ -124,15 +152,30 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
     </Button>;
   }
 
+  function cards(results: Show[], name: string) {
+    return <ul className="search-results" aria-label={name}>{results.map(show =>
+      <li className="search-result" key={show.id}>
+        <Artwork show={show} className="result-art" source={show.artwork?.at(-1)} />
+        <div className="result-copy">
+          <h2>{show.title}</h2>
+          <p className="small">{show.firstAirYear ? show.firstAirYear + ' · ' : ''}Availability unknown</p>
+          {show.overview && <p className="result-overview">{show.overview}</p>}
+          {addButton(show)}
+        </div>
+      </li>
+    )}</ul>;
+  }
+
   return <>
     <h1>Add our shows</h1>
     <p className="intro">Search for a show your family knows.</p>
     <form role="search" className="tv-search" onSubmit={submit}>
       <label className="search">
         <Icon name="search" /><span className="sr-only">Search TV shows</span>
-        <input type="search" placeholder="Search TV shows" value={query}
+        <input ref={input} type="search" placeholder="Search TV shows" value={query}
           maxLength={120} enterKeyHint="search" onChange={event => {
             active.current?.abort();
+            setFamily({ status: 'idle' });
             setSearch({ status: 'idle' });
             setManualMessage('');
             setQuery(event.currentTarget.value);
@@ -141,7 +184,24 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
       </label>
       <Button type="submit" className="primary">Search</Button>
     </form>
-    <p className="search-status small" role="status">{status}</p>
+    <p className="search-status small" role="status">{!browsing && status}</p>
+    {familyBrowse && <>
+      <button type="button" className="text-button" aria-expanded={browsing}
+        onClick={browsing ? backToSearch : browseFamily}>
+        {browsing ? 'Back to search' : 'Browse Kids & family'}
+      </button>
+      <p className="search-status small" role="status">
+        {family.status === 'loading' && 'Loading shows…'}
+        {family.status === 'error' && family.message}
+        {family.status === 'done' && (family.results.length
+          ? 'Kids & family · TMDB genres only. Age suitability unknown.'
+          : 'No shows found. Try TV search.')}
+      </p>
+      {family.status === 'done' && family.results.length > 0 && <>
+        {cards(family.results, 'Kids & family')}
+        <button type="button" className="text-button" onClick={backToSearch}>Back to search</button>
+      </>}
+    </>}
     <details ref={manual} className="manual-add">
       <summary>Add a show manually</summary>
       <form onSubmit={addManual}>
@@ -157,17 +217,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
       </form>
     </details>
     <AddChannel state={state} onAdd={onAdd} />
-    {search.status === 'done' && search.results.length > 0 && <ul className="search-results" aria-label="Search results">{search.results.map(show =>
-      <li className="search-result" key={show.id}>
-        <Artwork show={show} className="result-art" source={show.artwork?.at(-1)} />
-        <div className="result-copy">
-          <h2>{show.title}</h2>
-          <p className="small">{show.firstAirYear ? show.firstAirYear + ' · ' : ''}Availability unknown</p>
-          {show.overview && <p className="result-overview">{show.overview}</p>}
-          {addButton(show)}
-        </div>
-      </li>
-    )}</ul>}
+    {!browsing && search.status === 'done' && search.results.length > 0 && cards(search.results, 'Search results')}
     {state.onboarding !== 'done' && <>
       <BackupControls onImport={onRestore} />
       <div className="catalog-footer">
