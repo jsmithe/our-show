@@ -2,8 +2,8 @@
 if (process.env.VERCEL_ENV !== 'preview' ||
     process.env.VERCEL_GIT_COMMIT_REF !== 'research/tv25-41c89b') process.exit(0);
 
-const seeds = [82728, 69926, 65047, 40050, 57532, 107113];
-const saved = new Set(seeds);
+const seeds = [82456, 246, 82452, 40075, 33880, 95599, 65334, 60572];
+const saved = new Set([82728, 69926, 65047, 40050, 57532, 107113]);
 const report = result => console.log('PANEL25 ' + JSON.stringify(result));
 if (!process.env.TMDB_READ_ACCESS_TOKEN) {
   report({ status: 'unavailable' });
@@ -31,7 +31,7 @@ for (const [i, seed] of seeds.entries()) {
       const unique = new Map();
       for (const item of results) {
         const id = item?.id;
-        if (!Number.isSafeInteger(id) || id <= 0 || saved.has(id) || unique.has(id) ||
+        if (!Number.isSafeInteger(id) || id <= 0 || id === seed || saved.has(id) || unique.has(id) ||
             item.adult === true || (item.media_type && item.media_type !== 'tv') ||
             typeof item.name !== 'string' || !item.name.trim()) continue;
         const title = item.name.replace(/[\p{C}\p{Z}]/gu, ' ').slice(0, 72);
