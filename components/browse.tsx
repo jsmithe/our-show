@@ -113,7 +113,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
     : search.status === 'error' ? search.message
     : search.status === 'done' ? (search.results.length
       ? `${search.results.length} TV ${search.results.length === 1 ? 'result' : 'results'}`
-      : 'No TV shows found. Try another title or add it manually.')
+      : 'No TV shows found. Check the spelling or try one distinctive word from the title.')
     : '';
 
   function addButton(show: Show) {
