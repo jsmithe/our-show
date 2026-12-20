@@ -85,6 +85,7 @@ h3 { font-size: 1.18rem; }
 .dot[aria-current="true"]::after { background: var(--green); transform: scale(1.3); }
 
 .actions { display: grid; gap: 12px; margin: 0 3px; }
+.pass-help { margin: 8px 8px 0; }
 .button {
   display: inline-flex;
   align-items: center;
@@ -270,6 +271,7 @@ html:has(.catalog-footer) { scroll-padding-bottom: calc(4.5rem + env(safe-area-i
   .main-tab .shelf-list { gap: 10px; margin-top: 14px; }
 
   .hero { --art-max-height: clamp(8rem, 31svh, 16rem); }
+  .hero:where(:has(.pass-help)) { --art-max-height: clamp(8rem, 100svh - 27rem, min(31svh, 16rem)); }
   .hero-art, .slides { max-height: var(--art-max-height); }
   .slides { width: 100%; }
   .slides .hero-art { aspect-ratio: auto; }
