@@ -299,7 +299,7 @@ export function fitMessage(state: Household, { show, dislikes, unknowns, loves }
   if (dislikes) return count === 2 && loves === 1
     ? 'One loves it. One usually passes.'
     : `${dislikes} of ${count} viewers usually pass.`;
-  if (unknowns) return unknowns === count ? 'A familiar pick. Preferences are still open.'
+  if (unknowns) return unknowns === count ? 'No one watching has rated this yet.'
     : `${unknowns} of ${count} preferences still unknown.`;
   if (loves === count) return count === 1 ? 'A favorite for this viewer.' : 'Everyone watching loves it.';
   if (state.watching.every(id => state.shelf[show.id].progress[id] === 'finished')) return count === 1
