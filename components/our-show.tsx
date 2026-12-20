@@ -5,7 +5,7 @@ import {
   addShow, changeDecision, decodeHousehold, emptyHousehold, findSavedShow, forLocalDay, loadHousehold,
   linkChannel, localDay, removeShow, removeViewer, storageKey, syncHousehold, updateViewerHistory, type Household
 } from '../lib/household';
-import type { Show } from '../lib/tv';
+import { titleWithYear, type Show } from '../lib/tv';
 import Browse from './browse';
 import HouseholdSettings from './household-settings';
 import { Icon } from './shared';
@@ -125,7 +125,7 @@ export default function OurShow({ moreLike }: { moreLike: boolean }) {
   function add(show: Show) {
     if (findSavedShow(state, show)) return;
     setState(current => addShow(current, show));
-    announce(show.title + ' added to your shelf.');
+    announce(titleWithYear(show) + ' added to your shelf.');
   }
 
   function decide(decision: Parameters<typeof changeDecision>[1], message: string) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { findSavedShow, manualChannel, manualShow, type Household } from '../lib/household';
-import type { Show } from '../lib/tv';
+import { titleWithYear, type Show } from '../lib/tv';
 import { MoreLike } from './more-like';
 import { BackupControls } from './household-settings';
 import { Artwork, Button, Icon } from './shared';
@@ -120,7 +120,7 @@ export default function Browse({ moreLike, state, onAdd, onFinish, onRestore }: 
 
   function addButton(show: Show) {
     const added = !!findSavedShow(state, show);
-    return <Button aria-label={(added ? 'Added ' : 'Add ') + show.title} aria-disabled={added}
+    return <Button aria-label={(added ? 'Added ' : 'Add ') + titleWithYear(show)} aria-disabled={added}
       onClick={() => { if (!added) onAdd(show); }}>
       <Icon name={added ? 'check' : 'plus'} />{added ? 'Added' : 'Add'}
     </Button>;

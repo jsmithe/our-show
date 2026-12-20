@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { findSavedShow, type Household } from '../lib/household';
 import { unsavedMatches } from '../lib/related';
-import type { Show } from '../lib/tv';
+import { titleWithYear, type Show } from '../lib/tv';
 import { Artwork, Button } from './shared';
 
 const messages = {
@@ -12,10 +12,6 @@ const messages = {
   empty: 'No more matches. Try another TV search.',
   failed: 'Related shows unavailable.'
 };
-
-function label(show: Show) {
-  return show.title + (show.firstAirYear ? ' (' + show.firstAirYear + ')' : '');
-}
 
 export function MoreLike({ seed, state, onAdd }: {
   seed: Show;
@@ -71,22 +67,22 @@ export function MoreLike({ seed, state, onAdd }: {
   return <div className="more-like">
     <Button ref={trigger} aria-expanded={expanded} aria-controls={id} onClick={toggle}>
       {expanded ? 'Hide suggestions' : 'More like this'}
-      <span className="sr-only"> for {label(seed)}</span>
+      <span className="sr-only"> for {titleWithYear(seed)}</span>
     </Button>
     {(status === 'failed' || status === 'retrying') &&
       <Button aria-disabled={status === 'retrying'} onClick={event => load(event.currentTarget)}>
-        Retry<span className="sr-only"> for {label(seed)}</span>
+        Retry<span className="sr-only"> for {titleWithYear(seed)}</span>
       </Button>}
     <div id={id}>
       <p role="status" className="small">{messages[status]}</p>
-      {results.length > 0 && <ul className="search-results" aria-label={'More like ' + label(seed)}>
+      {results.length > 0 && <ul className="search-results" aria-label={'More like ' + titleWithYear(seed)}>
         {results.map(show => {
           const saved = !!findSavedShow(state, show);
           return <li key={show.id} className="search-result">
             <Artwork show={show} className="result-art" source={show.artwork?.at(-1)} />
             <div className="result-copy">
-              <h3>{label(show)}</h3>
-              <Button aria-disabled={saved} aria-label={(saved ? 'Added ' : 'Add ') + label(show)}
+              <h3>{titleWithYear(show)}</h3>
+              <Button aria-disabled={saved} aria-label={(saved ? 'Added ' : 'Add ') + titleWithYear(show)}
                 onClick={() => { if (!saved) onAdd(show); }}>{saved ? 'Added' : 'Add'}</Button>
             </div>
           </li>;
