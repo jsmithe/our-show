@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { findSavedShow, manualChannel, manualShow, type Household } from '../lib/household';
 import type { Show } from '../lib/tv';
+import { MoreLike } from './more-like';
 import { BackupControls } from './household-settings';
 import { Artwork, Button, Icon } from './shared';
 
@@ -45,7 +46,8 @@ function AddChannel({ state, onAdd }: { state: Household; onAdd: (show: Show) =>
   </details>;
 }
 
-export default function Browse({ state, onAdd, onFinish, onRestore }: {
+export default function Browse({ moreLike, state, onAdd, onFinish, onRestore }: {
+  moreLike: boolean;
   state: Household;
   onAdd: (show: Show) => void;
   onFinish: () => void;
@@ -166,6 +168,8 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
           {show.overview && <p className="result-overview">{show.overview}</p>}
           {addButton(show)}
         </div>
+        {moreLike && Object.hasOwn(state.shelf, show.id) && show.id.startsWith('tmdb:') &&
+          <MoreLike seed={show} state={state} onAdd={onAdd} />}
       </li>
     )}</ul>}
     {state.onboarding !== 'done' && <>
