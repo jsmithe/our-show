@@ -6,6 +6,7 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/panel25.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
