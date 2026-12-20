@@ -19,7 +19,15 @@ export function BackupControls({ onImport, onExport }: {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   return <div className="backup-controls">
-    {onExport && <button type="button" className="text-button" onClick={onExport}>Download household backup</button>}
+    {onExport && <>
+      <p id="backup-description" className="small">
+        Your household is saved in this browser. Anyone with the downloaded file can read viewer names,
+        saved shows, preferences and watch progress.
+      </p>
+      <button type="button" className="text-button" aria-describedby="backup-description" onClick={onExport}>
+        Download household backup
+      </button>
+    </>}
     <button type="button" className="text-button" disabled={busy} onClick={() => input.current?.click()}>Restore household backup</button>
     <input ref={input} type="file" accept=".json,application/json" hidden
       onChange={async (event: ChangeEvent<HTMLInputElement>) => {
