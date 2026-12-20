@@ -8,7 +8,7 @@ The [README](../README.md) describes the current main-branch implementation. The
 
 ### Shipped on main
 
-- New households start with **Add our shows**: four familiar TV picks, TMDB search, and manual entry. Streaming service selection is optional in Household settings.
+- New households start with an empty Shelf. **Add our shows** leads with TV search. Families can also enter a show or YouTube channel manually, restore a backup, or continue with an empty Shelf. Streaming service selection is optional in Household settings.
 - Tonight is the primary returning-household experience. Familiar saved titles are suggested for participating viewers; unknown preferences remain distinct from dislikes. Pass, undo, confirm, and reopen are supported. Tonight decisions apply to the current local calendar day, not permanent preferences.
 - Household preferences and watch progress are per viewer. Saved title metadata and stable IDs, household settings, and backups are local to the browser. No accounts or cloud sync.
 - Household supports five optional U.S. subscriptions: Netflix, Prime Video, Disney+, Hulu, and Paramount+. Tonight and the confirmed pick show qualified series-level subscription hints from TMDB/JustWatch, not verified playback entitlement. Unknown availability does not exclude a show, and provider data does not change recommendation order. Search availability remains unknown.

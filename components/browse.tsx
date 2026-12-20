@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { findSavedShow, manualChannel, manualShow, starterShows, type Household } from '../lib/household';
+import { findSavedShow, manualChannel, manualShow, type Household } from '../lib/household';
 import type { Show } from '../lib/tv';
 import { BackupControls } from './household-settings';
 import { Artwork, Button, Icon } from './shared';
@@ -126,7 +126,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
 
   return <>
     <h1>Add our shows</h1>
-    <p className="intro">Pick a familiar show below or search for another favorite.</p>
+    <p className="intro">Search for a show your family knows.</p>
     <form role="search" className="tv-search" onSubmit={submit}>
       <label className="search">
         <Icon name="search" /><span className="sr-only">Search TV shows</span>
@@ -168,16 +168,6 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
         </div>
       </li>
     )}</ul>}
-    <section className="starter-shows" aria-labelledby="starter-heading">
-      <h2 id="starter-heading">Familiar favorites</h2>
-      <ul className="starter-grid">{starterShows.map(show =>
-        <li className="starter-card" key={show.id}>
-          <Artwork show={show} className="starter-art" />
-          <h3>{show.title}</h3>
-          {addButton(show)}
-        </li>
-      )}</ul>
-    </section>
     {state.onboarding !== 'done' && <>
       <BackupControls onImport={onRestore} />
       <div className="catalog-footer">

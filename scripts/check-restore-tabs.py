@@ -10,12 +10,16 @@ def check(browser):
     first, second = context.new_page(), context.new_page()
     url = f"http://localhost:{sys.argv[1] if len(sys.argv) > 1 else '3000'}/"
     first.goto(url)
-    first.get_by_role("button", name="Add Bluey").click()
+    first.get_by_text("Add a show manually").click()
+    first.get_by_label("TV show title").fill("Bluey")
+    first.get_by_role("button", name="Add to shelf").click()
     first.get_by_role("button", name="Go to Tonight · 1 saved").click()
     first.get_by_role("button", name="Household settings").click()
     second.goto(url)
     second.get_by_role("button", name="Shelf").click()
     second.get_by_role("button", name="Add our shows").click()
+    second.get_by_text("Add a show manually").click()
+    second.get_by_label("TV show title").fill("Hilda")
     storage = "JSON.parse(localStorage.getItem('our-show-v2'))"
     backup = first.evaluate(storage)
     backup["viewers"][0]["name"] = "Test restore"
@@ -35,7 +39,7 @@ def check(browser):
 
     def concurrent_save(dialog):
         try:
-            second.get_by_role("button", name="Add Hilda").click(timeout=4000)
+            second.get_by_role("button", name="Add to shelf").click(timeout=4000)
             second.wait_for_function(f"Object.keys({storage}.shelf).length === 2", timeout=4000)
         finally:
             dialog.accept()
