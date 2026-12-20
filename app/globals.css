@@ -355,6 +355,7 @@ html:has(.catalog-footer) { scroll-padding-bottom: calc(4.5rem + env(safe-area-i
   background: #fffaf3;
 }
 .more-like { grid-column: 1 / -1; min-width: 0; }
+.more-like > .button + .button { margin-inline-start: 12px; }
 .more-like .small:not(:empty) { margin-top: 10px; }
 .result-art { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; }
 .result-art.title-tile { font-size: .8rem; padding: 5px; }
