@@ -111,8 +111,11 @@ function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick,
     </div>
     <div className="actions">{confirmed ? <Button onClick={onReopen}>Reopen decision</Button> : <>
       <Button className="primary" onClick={() => onPick(show)}>Let’s watch</Button>
-      <Button onClick={() => onPass(show)}>Not tonight</Button>
+      <Button aria-describedby="pass-help" onClick={() => onPass(show)}>Not tonight</Button>
     </>}</div>
+    {!confirmed && <p id="pass-help" className="small pass-help">
+      “Not tonight” skips this title for today and shows another if available. Ratings stay the same.
+    </p>}
     {confirmed && show.kind === 'channel' && show.channelUrl && <div className="small watch-credit">
       <a className="watch-link" href={show.channelUrl}>Open in YouTube</a>
     </div>}
@@ -145,7 +148,7 @@ export default function Tonight({ state, onBrowse, onPass, onPick, onUndo, onReo
         summary={pick ? 'You picked this for tonight.' : fitMessage(state, suggestion)}
         confirmed={!!pick} selected={state.services} onPick={onPick} onPass={onPass} onReopen={onReopen} />
     </article> : lastPass
-      ? <div className="empty"><h2>You’ve seen all tonight’s options</h2><p>Undo a pass to give a show another look.</p></div>
+      ? <div className="empty"><h2>You’ve passed on every title today</h2><p>Choose Undo to bring back the last one, or try again tomorrow.</p></div>
       : <div className="empty">
         <h2>What should we watch?</h2>
         <p>Add a few familiar shows and we’ll help you pick one.</p>
