@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { findSavedShow, type Household } from '../lib/household';
 import { unsavedMatches } from '../lib/related';
 import type { Show } from '../lib/tv';
@@ -16,6 +16,9 @@ export function MoreLike({ seed, state, onAdd }: {
   const id = useId();
   const [results, setResults] = useState<Show[]>([]);
   const [message, setMessage] = useState('');
+  // Filter against saves committed during the request, then keep the displayed batch stable.
+  const latest = useRef(state);
+  useLayoutEffect(() => { latest.current = state; }, [state]);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
 
@@ -37,7 +40,7 @@ export function MoreLike({ seed, state, onAdd }: {
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (controller.signal.aborted) return;
-      const matches = unsavedMatches(state, data.results);
+      const matches = unsavedMatches(latest.current, data.results);
       setResults(matches);
       setMessage(matches.length ? 'Related shows from TMDB. Age suitability unknown.'
         : 'No more matches. Try another TV search.');
