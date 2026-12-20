@@ -1,4 +1,5 @@
 """Run with Python Playwright and Chromium against npm start on localhost:3000."""
+import re
 import shutil
 import sys
 from playwright.sync_api import sync_playwright, expect
@@ -16,7 +17,7 @@ def check(browser, width, height):
     search = page.get_by_role("searchbox")
     search.fill("River")
     search.press("Enter")
-    buttons = page.get_by_role("list", name="Search results").get_by_role("button")
+    buttons = page.get_by_role("list", name="Search results").get_by_role("button", name=re.compile(r"^Add(ed)? "))
     expect(buttons).to_have_count(3)
     for index, label in enumerate(["River Kite (2005)", "River Kite (2024)", "River Delta"]):
         button = buttons.nth(index)
