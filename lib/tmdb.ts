@@ -61,7 +61,7 @@ export function createTmdbRateLimiter() {
   };
 }
 
-export function createSearchHandler({ token, fetcher, clientKey = () => 'local', now = Date.now }: Options) {
+export function createSearchHandler({ token, fetcher, clientKey = () => 'local', now = Date.now }: Options, mode: 'search' | 'family' = 'search') {
   const rateLimit = createTmdbRateLimiter();
 
   function reply(body: object, status = 200, retryAfter?: number) {
@@ -71,8 +71,9 @@ export function createSearchHandler({ token, fetcher, clientKey = () => 'local',
   }
 
   return async function search(request: Request) {
-    const query = normalizeQuery(new URL(request.url).searchParams.get('q'));
-    if (!query) return reply({ error: 'Enter a TV title between 2 and 120 characters.' }, 400);
+    const family = mode === 'family';
+    const query = family ? null : normalizeQuery(new URL(request.url).searchParams.get('q'));
+    if (!family && !query) return reply({ error: 'Enter a TV title between 2 and 120 characters.' }, 400);
     if (request.headers.get('sec-fetch-site') === 'cross-site') {
       return reply({ error: 'Search is available from Our Show.' }, 403);
     }
@@ -83,8 +84,10 @@ export function createSearchHandler({ token, fetcher, clientKey = () => 'local',
     const retryAfter = rateLimit(clientKey(request), now());
     if (retryAfter !== undefined) return reply({ error: 'Too many searches. Try again shortly.' }, 429, retryAfter);
 
-    const url = new URL(searchEndpoint);
-    url.search = new URLSearchParams({ query, include_adult: 'false', language: 'en-US', page: '1' }).toString();
+    const url = new URL(family ? 'https://api.themoviedb.org/3/discover/tv' : searchEndpoint);
+    const common = { include_adult: 'false', language: 'en-US', page: '1' };
+    url.search = new URLSearchParams(query ? { query, ...common } :
+      { with_genres: '10762|10751', sort_by: 'vote_count.desc', ...common }).toString();
     try {
       const response = await (fetcher ?? fetch)(url, {
         headers: { Authorization: 'Bearer ' + secret, Accept: 'application/json' },
@@ -102,10 +105,11 @@ export function createSearchHandler({ token, fetcher, clientKey = () => 'local',
       }
 
       const results = body.results.flatMap(value => {
+        if (family && record(value) && value.media_type != null && value.media_type !== 'tv') return [];
         const show = toShow(value);
         return show ? [show] : [];
       });
-      return reply({ results: [...new Map(results.map(show => [show.id, show])).values()].slice(0, 20) });
+      return reply({ results: [...new Map(results.map(show => [show.id, show])).values()].slice(0, family ? 6 : 20) });
     } catch {
       return reply({ error: 'TV search couldn’t connect. Try again or add a show manually.' }, 503);
     }
