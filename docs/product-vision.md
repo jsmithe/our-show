@@ -17,7 +17,9 @@ The [README](../README.md) describes the current main-branch implementation. The
 
 ### Next work and product questions
 
-- Conduct a real family couch test: start with an empty shelf, gather familiar titles, and try Tonight when the kids disagree. Record friction, whether an older suggestion prompts recognition, and whether the family chooses before the parent supplies a compromise. Production deployment smoke testing after the streaming change is also pending confirmation.
+Track prioritized experiments, release gates, and deferred work in the [roadmap](product-roadmap.md). The [competitive review](research/competitive-watch-decisions.md) explains why the default remains one phone, a familiar Shelf, and a short path to a playable decision.
+
+- Conduct a real family couch test: start with an empty shelf, gather familiar titles, and try Tonight when the kids disagree. Record friction, whether an older suggestion prompts recognition, and whether the family chooses before the parent supplies a compromise.
 - Evaluate whether Tonight already solves the compromise problem sufficiently or needs an explicit optional competing-show workflow.
 - Keep split-vote reminders, recent-viewing fatigue, fairness/turn-taking, and a separate **Try something new** discovery flow as exploratory ideas, not approved implementation commitments.
 - Search/discovery availability, regional expansion, and a broader service picker are future possibilities; revisit based on household feedback.
