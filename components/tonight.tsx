@@ -148,7 +148,11 @@ export default function Tonight({ state, onBrowse, onPass, onPick, onUndo, onReo
         summary={pick ? 'You picked this for tonight.' : fitMessage(state, suggestion)}
         confirmed={!!pick} selected={state.services} onPick={onPick} onPass={onPass} onReopen={onReopen} />
     </article> : lastPass
-      ? <div className="empty"><h2>You’ve passed on every title today</h2><p>Choose Undo to bring back the last one, or try again tomorrow.</p></div>
+      ? <div className="empty">
+        <h2>You’ve passed on every title today</h2>
+        <p>Choose Undo to bring back the last one, or try again tomorrow.</p>
+        <Button className="primary" onClick={onBrowse}>Add another show</Button>
+      </div>
       : <div className="empty">
         <h2>What should we watch?</h2>
         <p>Add a few familiar shows and we’ll help you pick one.</p>
