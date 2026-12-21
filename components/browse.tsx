@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { findSavedShow, manualChannel, manualShow, type Household } from '../lib/household';
 import { titleWithYear, type Show } from '../lib/tv';
 import { BackupControls } from './household-settings';
@@ -56,11 +56,36 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
   const [manualMessage, setManualMessage] = useState('');
   const [search, setSearch] = useState<Search>({ status: 'idle' });
   const manual = useRef<HTMLDetailsElement>(null);
+  const manualEdited = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  const shortcut = useRef<HTMLButtonElement>(null);
+  const [lastAdded, setLastAdded] = useState<string>();
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
 
+  function revealShortcut(onFocus = false) {
+    const button = shortcut.current;
+    if (!button) return;
+    // Keep the focus outline above either sticky footer without moving focus off Add.
+    const footer = document.querySelector('.catalog-footer, nav:not([hidden])');
+    const bottom = footer?.getBoundingClientRect().top ?? window.innerHeight;
+    const overlap = button.getBoundingClientRect().bottom - bottom;
+    const outline = 6;
+    if (overlap > 0 || (onFocus && overlap + outline > 0)) {
+      window.scrollBy({ top: Math.ceil(overlap + outline), behavior: 'instant' });
+    }
+  }
+
+  useLayoutEffect(() => revealShortcut(), [lastAdded]);
+
+  function searchAgain() {
+    input.current?.focus();
+    input.current?.select();
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setLastAdded(undefined);
     const title = query.trim();
     active.current?.abort();
     if (title.length < 2) {
@@ -105,6 +130,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
     }
     onAdd(show);
     setManualTitle('');
+    manualEdited.current = false;
     setManualMessage(show.title + ' was added to your shelf.');
   }
 
@@ -119,7 +145,11 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
   function addButton(show: Show) {
     const added = !!findSavedShow(state, show);
     return <Button aria-label={(added ? 'Added ' : 'Add ') + titleWithYear(show)} aria-disabled={added}
-      onClick={() => { if (!added) onAdd(show); }}>
+      onClick={() => {
+        if (added) return;
+        onAdd(show);
+        setLastAdded(show.id);
+      }}>
       <Icon name={added ? 'check' : 'plus'} />{added ? 'Added' : 'Add'}
     </Button>;
   }
@@ -130,13 +160,14 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
     <form role="search" className="tv-search" onSubmit={submit}>
       <label className="search">
         <Icon name="search" /><span className="sr-only">Search TV shows</span>
-        <input type="search" placeholder="Search TV shows" value={query}
+        <input ref={input} type="search" placeholder="Search TV shows" value={query}
           maxLength={120} enterKeyHint="search" onChange={event => {
             active.current?.abort();
             setSearch({ status: 'idle' });
             setManualMessage('');
-            setQuery(event.currentTarget.value);
-            setManualTitle(event.currentTarget.value);
+            const next = event.currentTarget.value;
+            setQuery(next);
+            if (!manualEdited.current) setManualTitle(next);
           }} />
       </label>
       <Button type="submit" className="primary">Search</Button>
@@ -148,6 +179,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
         <label className="field">TV show title
           <input value={manualTitle} maxLength={120}
             onChange={event => {
+              manualEdited.current = !!event.currentTarget.value;
               setManualTitle(event.currentTarget.value);
               setManualMessage('');
             }} />
@@ -165,6 +197,12 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
           <p className="small">{show.firstAirYear ? show.firstAirYear + ' · ' : ''}Availability unknown</p>
           {show.overview && <p className="result-overview">{show.overview}</p>}
           {addButton(show)}
+          {lastAdded === show.id && findSavedShow(state, show) && (
+            <button ref={shortcut} className="text-button" type="button"
+              onFocus={() => revealShortcut(true)} onClick={searchAgain}>
+              Search for another
+            </button>
+          )}
         </div>
       </li>
     )}</ul>}
