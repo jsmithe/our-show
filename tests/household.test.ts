@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addShow, changeDecision, decodeHousehold, emptyHousehold, forLocalDay, legacyKey, loadHousehold,
+  addShow, changeDecision, decodeHousehold, emptyHousehold, fitMessage, forLocalDay, legacyKey, loadHousehold,
   localDay, manualShow, rankedShows, removeShow, removeViewer, services, shelfShows, starterShows, storageKey
 } from '../lib/household.ts';
 import type { Show } from '../lib/tv.ts';
@@ -107,6 +107,25 @@ test('ranking favors shared fit, uses the participating viewers, and keeps finis
   assert.equal(rankedShows({ ...state, watching: [1] })[0].show.id, show.id);
   state = addShow(state, manualShow('Unrated Show')!);
   assert.equal(rankedShows(state).at(-1)?.show.id, show.id);
+});
+
+test('Tonight describes unrated suggestions without assuming familiarity', () => {
+  const state = addShow(emptyHousehold(day), show);
+  const summary = (current: typeof state) => fitMessage(current, rankedShows(current)[0]);
+
+  assert.equal(summary(state), 'No one watching has rated this yet.');
+  assert.equal(summary({ ...state, watching: [1] }), 'No one watching has rated this yet.');
+
+  state.shelf[show.id].preferences = { 1: 'love' };
+  assert.equal(summary(state), '1 of 2 preferences still unknown.');
+  state.shelf[show.id].preferences = { 1: 'love', 2: 'dislike' };
+  assert.equal(summary(state), 'One loves it. One usually passes.');
+  state.shelf[show.id].preferences = { 1: 'love', 2: 'love' };
+  assert.equal(summary(state), 'Everyone watching loves it.');
+  state.shelf[show.id] = {
+    preferences: { 1: 'okay', 2: 'okay' }, progress: { 1: 'finished', 2: 'finished' }
+  };
+  assert.equal(summary(state), 'A familiar rewatch everyone is okay with.');
 });
 
 test('changing subscriptions or provider results leaves tied Tonight options and passes in the same order', () => {

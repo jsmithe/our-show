@@ -99,14 +99,15 @@ function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick,
   }) {
   const availability = useWatchAvailability(seriesId);
   const hint = show.kind === 'channel' ? undefined : watchHint(selected, availability);
-  const watchLink = confirmed && availability?.link;
+  const watchLink = availability?.link;
+  const showUnknown = confirmed && seriesId !== undefined && !selected.length && !watchLink && !availability?.services.length;
 
   return <>
     <div className="hero-copy">
       <p>{summary}</p>
       <div className="small tonight-meta">
         {show.kind === 'channel' ? 'YouTube channel' : show.firstAirYear}
-        {hint && <span aria-live="polite">{hint.text}</span>}
+        {(hint || showUnknown) && <span aria-live="polite">{hint?.text ?? 'Availability unknown'}</span>}
       </div>
     </div>
     <div className="actions">{confirmed ? <Button onClick={onReopen}>Reopen decision</Button> : <>
@@ -120,7 +121,10 @@ function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick,
       <a className="watch-link" href={show.channelUrl}>Open in YouTube</a>
     </div>}
     {(watchLink || hint?.matched) && <div className="small watch-credit">
-      {watchLink && <a className="watch-link" href={watchLink}>Check where to watch</a>}
+      {watchLink && <a className="watch-link" href={watchLink}
+        target={confirmed ? undefined : '_blank'} rel={confirmed ? undefined : 'noopener noreferrer'}>
+        Check where to watch{!confirmed && ' (new tab)'}
+      </a>}
       <span>Availability data from <a href="https://www.justwatch.com/us">JustWatch</a></span>
       {!!hint?.additional.length && <details>
         <summary>More listed services</summary>
@@ -148,7 +152,11 @@ export default function Tonight({ state, onBrowse, onPass, onPick, onUndo, onReo
         summary={pick ? 'You picked this for tonight.' : fitMessage(state, suggestion)}
         confirmed={!!pick} selected={state.services} onPick={onPick} onPass={onPass} onReopen={onReopen} />
     </article> : lastPass
-      ? <div className="empty"><h2>You’ve passed on every title today</h2><p>Choose Undo to bring back the last one, or try again tomorrow.</p></div>
+      ? <div className="empty">
+        <h2>You’ve passed on every title today</h2>
+        <p>Choose Undo to bring back the last one, or try again tomorrow.</p>
+        <Button className="primary" onClick={onBrowse}>Add another show</Button>
+      </div>
       : <div className="empty">
         <h2>What should we watch?</h2>
         <p>Add a few familiar shows and we’ll help you pick one.</p>
