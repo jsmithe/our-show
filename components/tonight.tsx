@@ -100,13 +100,14 @@ function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick,
   const availability = useWatchAvailability(seriesId);
   const hint = show.kind === 'channel' ? undefined : watchHint(selected, availability);
   const watchLink = availability?.link;
+  const showUnknown = confirmed && seriesId !== undefined && !selected.length && !watchLink && !availability?.services.length;
 
   return <>
     <div className="hero-copy">
       <p>{summary}</p>
       <div className="small tonight-meta">
         {show.kind === 'channel' ? 'YouTube channel' : show.firstAirYear}
-        {hint && <span aria-live="polite">{hint.text}</span>}
+        {(hint || showUnknown) && <span aria-live="polite">{hint?.text ?? 'Availability unknown'}</span>}
       </div>
     </div>
     <div className="actions">{confirmed ? <Button onClick={onReopen}>Reopen decision</Button> : <>
