@@ -27,5 +27,6 @@ For #61, compare the current flow with up to three exact top ties including the 
 
 - **All unrated or two shared favorites** — distinguish unknown preferences from shared Loves. Inspect an alternative, return to the leader, then deliberately confirm the alternative without recording a pass or changing ratings.
 - **Split ratings or one clear leader** — exclude lower-ranked choices and keep the single-option path unchanged.
+- **Seven unrated ties** — keep the default compact, but make the seventh option reachable without a pass, rating edit, or provider lookup for hidden options. Use neutral labels; tied scores can also hide opposing tastes.
 
 Record actions and completion for both flows. Before considering release, verify Pass, Undo, day reset, visible keyboard focus above the footer, announcements and normal watch information without extra lookups for alternatives. Scripted results alone cannot establish family benefit.
