@@ -99,7 +99,7 @@ function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick,
   }) {
   const availability = useWatchAvailability(seriesId);
   const hint = show.kind === 'channel' ? undefined : watchHint(selected, availability);
-  const watchLink = confirmed && availability?.link;
+  const watchLink = availability?.link;
 
   return <>
     <div className="hero-copy">
@@ -120,7 +120,10 @@ function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick,
       <a className="watch-link" href={show.channelUrl}>Open in YouTube</a>
     </div>}
     {(watchLink || hint?.matched) && <div className="small watch-credit">
-      {watchLink && <a className="watch-link" href={watchLink}>Check where to watch</a>}
+      {watchLink && <a className="watch-link" href={watchLink}
+        target={confirmed ? undefined : '_blank'} rel={confirmed ? undefined : 'noopener noreferrer'}>
+        Check where to watch{!confirmed && ' (new tab)'}
+      </a>}
       <span>Availability data from <a href="https://www.justwatch.com/us">JustWatch</a></span>
       {!!hint?.additional.length && <details>
         <summary>More listed services</summary>
