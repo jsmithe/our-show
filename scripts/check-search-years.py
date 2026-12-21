@@ -34,6 +34,19 @@ def check(browser, width, height):
         expect(button).to_have_text("Added")
         expect(button).to_be_disabled()
         expect(page.get_by_role("status").filter(has_text=label + " added to your shelf.")).to_have_count(1)
+        shortcut = page.get_by_role("button", name="Search for another", exact=True)
+        expect(shortcut).to_have_count(1)
+        page.keyboard.press("Tab")
+        expect(shortcut).to_be_focused()
+        assert shortcut.evaluate("""el => {
+            const r = el.getBoundingClientRect();
+            return r.height >= 44 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 1));
+        }""")
+    page.keyboard.press("Enter")
+    expect(search).to_be_focused()
+    expect(search).to_have_value("River")
+    assert search.evaluate("el => el.selectionStart === 0 && el.selectionEnd === el.value.length")
+    expect(buttons).to_have_count(3)
     page.get_by_role("button", name="Go to Tonight · 3 saved").press("Enter")
     expect(page.get_by_role("heading", name="Tonight")).to_be_visible()
     page.reload()
