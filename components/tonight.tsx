@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import { fitMessage, rankedShows, showById, type Household } from '../lib/household';
+import { fitMessage, localDay, rankedShows, showById, type Household } from '../lib/household';
 import { titleWithYear, type Show } from '../lib/tv';
 import { readWatchResponse, watchHint, watchSeriesId, type CurrentWatchAvailability } from '../lib/watch-availability';
 import { Artwork, Button, CheckChoice, Icon } from './shared';
 
-function useWatchAvailability(seriesId: number | undefined) {
+function useWatchAvailability(seriesId: number | undefined, day: string) {
+  // The same keyed series can remain visible across midnight. Keep its remaining TTL.
+  const validUntil = useRef(0);
   const [result, setResult] = useState<CurrentWatchAvailability>();
 
   useEffect(() => {
     if (seriesId === undefined) return;
     let active: AbortController | undefined;
     let timer: number | undefined;
-    let expiresAt = 0;
 
     async function refresh(id: number) {
       const startedAt = Date.now();
-      if (active || expiresAt > startedAt) return;
+      if (active || validUntil.current > startedAt) return;
       window.clearTimeout(timer);
-      if (expiresAt) setResult(undefined);
+      if (validUntil.current) setResult(undefined);
+      // Resume can run before React replaces yesterday’s decision card.
+      if (day !== localDay()) return;
       const controller = new AbortController();
       active = controller;
       const deadline = window.setTimeout(() => controller.abort(), 8000);
@@ -26,9 +29,9 @@ function useWatchAvailability(seriesId: number | undefined) {
         if (!response.ok) return;
         const current = readWatchResponse(await response.json(), id, startedAt, Date.now());
         if (!current || controller.signal.aborted) return;
-        expiresAt = current.expiresAt;
+        validUntil.current = current.expiresAt;
         setResult(current);
-        timer = window.setTimeout(() => void refresh(id), Math.max(0, expiresAt - Date.now()));
+        timer = window.setTimeout(() => void refresh(id), Math.max(0, current.expiresAt - Date.now()));
       } catch {
         // Provider failures leave the decision available with an unknown hint.
       } finally {
@@ -40,7 +43,9 @@ function useWatchAvailability(seriesId: number | undefined) {
     const resume = () => {
       if (document.visibilityState === 'visible') void refresh(seriesId);
     };
-    void refresh(seriesId);
+    const remaining = validUntil.current - Date.now();
+    if (remaining > 0) timer = window.setTimeout(() => void refresh(seriesId), remaining);
+    else void refresh(seriesId);
     window.addEventListener('focus', resume);
     document.addEventListener('visibilitychange', resume);
     return () => {
@@ -49,7 +54,7 @@ function useWatchAvailability(seriesId: number | undefined) {
       window.removeEventListener('focus', resume);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [seriesId]);
+  }, [seriesId, day]);
 
   return result && result.expiresAt > Date.now() ? result.availability : undefined;
 }
@@ -94,11 +99,11 @@ type TonightProps = {
   onWatching: (id: number, checked: boolean) => void;
 };
 
-function TonightDecision({ show, summary, confirmed, selected, seriesId, onPick, onPass, onReopen }:
+function TonightDecision({ day, show, summary, confirmed, selected, seriesId, onPick, onPass, onReopen }:
   Pick<TonightProps, 'onPick' | 'onPass' | 'onReopen'> & {
-    show: Show; summary: string; confirmed: boolean; selected: string[]; seriesId?: number;
+    day: string; show: Show; summary: string; confirmed: boolean; selected: string[]; seriesId?: number;
   }) {
-  const availability = useWatchAvailability(seriesId);
+  const availability = useWatchAvailability(seriesId, day);
   const hint = show.kind === 'channel' ? undefined : watchHint(selected, availability);
   const watchLink = availability?.link;
   const showUnknown = confirmed && seriesId !== undefined && !selected.length && !watchLink && !availability?.services.length;
@@ -190,7 +195,7 @@ export default function Tonight({ allowTies, state, onBrowse, onPass, onPick, on
       <Gallery key={show.id} show={show} />
       <h2 ref={heading} tabIndex={canChoose ? -1 : undefined} aria-label={canChoose ? titleWithYear(show) : undefined}>{show.title}</h2>
       {/* Keep the watch result and its expiry timer on the same decision card. */}
-      <TonightDecision key={show.id + ':' + (seriesId ?? '')} show={show} seriesId={seriesId}
+      <TonightDecision key={show.id + ':' + (seriesId ?? '')} day={state.tonight.day} show={show} seriesId={seriesId}
         summary={pick ? 'You picked this for tonight.' : fitMessage(state, suggestion)}
         confirmed={!!pick} selected={state.services} onPick={onPick} onPass={onPass} onReopen={onReopen} />
     </article> : lastPass
