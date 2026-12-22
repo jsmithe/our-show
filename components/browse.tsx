@@ -56,6 +56,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
   const [manualMessage, setManualMessage] = useState('');
   const [search, setSearch] = useState<Search>({ status: 'idle' });
   const manual = useRef<HTMLDetailsElement>(null);
+  const autoOpened = useRef(false);
   const manualEdited = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const shortcut = useRef<HTMLButtonElement>(null);
@@ -83,6 +84,12 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
     input.current?.select();
   }
 
+  function openFallback() {
+    if (!manual.current || manual.current.open) return;
+    autoOpened.current = !manualEdited.current;
+    manual.current.open = true;
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLastAdded(undefined);
@@ -103,7 +110,11 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
       const data = await response.json();
       if (request.signal.aborted) return;
       const results = response.ok && Array.isArray(data?.results) ? data.results : null;
-      if (!results?.length && manual.current) manual.current.open = true;
+      if (!results?.length) openFallback();
+      else if (autoOpened.current && manual.current && !manual.current.contains(document.activeElement)) {
+        manual.current.open = false;
+        autoOpened.current = false;
+      }
       if (!results) {
         setSearch({ status: 'error', message: typeof data?.error === 'string' ? data.error : 'TV search is unavailable. Try again or add a show manually.' });
         return;
@@ -111,7 +122,7 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
       setSearch({ status: 'done', results });
     } catch {
       if (!request.signal.aborted) {
-        if (manual.current) manual.current.open = true;
+        openFallback();
         setSearch({ status: 'error', message: 'TV search couldn’t connect. Try again or add a show manually.' });
       }
     }
@@ -174,11 +185,12 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
     </form>
     <p className="search-status small" role="status">{status}</p>
     <details ref={manual} className="manual-add">
-      <summary>Add a show manually</summary>
+      <summary onClick={() => { autoOpened.current = false; }}>Add a show manually</summary>
       <form onSubmit={addManual}>
         <label className="field">TV show title
           <input value={manualTitle} maxLength={120}
             onChange={event => {
+              autoOpened.current = false;
               manualEdited.current = !!event.currentTarget.value;
               setManualTitle(event.currentTarget.value);
               setManualMessage('');
