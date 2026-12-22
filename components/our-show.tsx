@@ -17,7 +17,7 @@ const storageUnavailable = 'This browser couldn’t save your household. Downloa
 
 const unreadableMessage = 'The stored household couldn’t be read. It has been left in place. Restore a household backup to continue saving.';
 
-export default function OurShow() {
+export default function OurShow({ allowTies }: { allowTies: boolean }) {
   const [state, setState] = useState<Household>(() => emptyHousehold());
   const [ready, setReady] = useState(false);
   const [canSave, setCanSave] = useState(true);
@@ -218,7 +218,7 @@ export default function OurShow() {
           }))}
           onRemove={id => setState(current => removeViewer(current, id))}
           onDone={() => open('tonight')} onImport={restore} onExport={exportBackup} />,
-        tonight: <Tonight state={state} onBrowse={browse}
+        tonight: <Tonight allowTies={allowTies} state={state} onBrowse={browse}
           onPass={show => decide({ action: 'pass', id: show.id }, 'Passed on ' + show.title + '.')}
           onPick={show => decide({ action: 'confirm', id: show.id }, show.title + ' picked for tonight.')}
           onUndo={show => decide({ action: 'undo' }, 'Restored ' + show.title + '.')}

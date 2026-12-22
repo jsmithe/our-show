@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fitMessage, localDay, rankedShows, showById, type Household } from '../lib/household';
-import type { Show } from '../lib/tv';
+import { titleWithYear, type Show } from '../lib/tv';
 import { readWatchResponse, watchHint, watchSeriesId, type CurrentWatchAvailability } from '../lib/watch-availability';
 import { Artwork, Button, CheckChoice, Icon } from './shared';
 
@@ -89,6 +89,7 @@ function Gallery({ show }: { show: Show }) {
 }
 
 type TonightProps = {
+  allowTies: boolean;
   state: Household;
   onBrowse: () => void;
   onPass: (show: Show) => void;
@@ -139,10 +140,51 @@ function TonightDecision({ day, show, summary, confirmed, selected, seriesId, on
   </>;
 }
 
-export default function Tonight({ state, onBrowse, onPass, onPick, onUndo, onReopen, onWatching }: TonightProps) {
+function Alternatives({ shows, onSelect }: { shows: Show[]; onSelect: (show: Show) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const overflow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (expanded) overflow.current?.firstElementChild?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [expanded]);
+
+  const option = (show: Show) =>
+    <Button key={show.id} onClick={() => onSelect(show)}>{titleWithYear(show)}</Button>;
+
+  return <section className="alternatives" aria-label="Other options tonight">
+    <h2>Other options tonight</h2>
+    {shows.slice(0, 2).map(option)}
+    {shows.length > 2 && <>
+      <Button aria-expanded={expanded} aria-controls="more-options" onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Show fewer options' : 'Show more options'}
+      </Button>
+      <div id="more-options" ref={overflow} hidden={!expanded}>{shows.slice(2).map(option)}</div>
+    </>}
+  </section>;
+}
+
+export default function Tonight({ allowTies, state, onBrowse, onPass, onPick, onUndo, onReopen, onWatching }: TonightProps) {
   const lastPass = showById(state, state.tonight.passed.at(-1));
   const pick = showById(state, state.tonight.pick);
-  const suggestion = rankedShows(state)[0];
+  const ranked = rankedShows(state);
+  const leader = ranked[0];
+  const ties = allowTies ? ranked.filter(item => item.dislikes === leader.dislikes &&
+    item.unknowns === leader.unknowns && item.loves === leader.loves) : [];
+  const canChoose = !pick && ties.length > 1;
+  const context = JSON.stringify([state.tonight.day, state.watching]);
+  const [choice, setChoice] = useState<{ id: string; context: string }>();
+  const chosen = choice?.context === context && ties.find(item => item.show.id === choice.id);
+  if (choice && !chosen) setChoice(undefined);
+  const suggestion = chosen || leader;
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  function select(option: Show) {
+    setChoice({ id: option.id, context });
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: 'start' });
+    });
+  }
+
   const show = pick ?? suggestion?.show;
   const watching = state.viewers.filter(viewer => state.watching.includes(viewer.id));
   const seriesId = show && (state.services.length > 0 || pick) ? watchSeriesId(show) : undefined;
@@ -151,7 +193,7 @@ export default function Tonight({ state, onBrowse, onPass, onPick, onUndo, onReo
     <h1>Tonight</h1>
     {show ? <article className="hero">
       <Gallery key={show.id} show={show} />
-      <h2>{show.title}</h2>
+      <h2 ref={heading} tabIndex={canChoose ? -1 : undefined} aria-label={canChoose ? titleWithYear(show) : undefined}>{show.title}</h2>
       {/* Keep the watch result and its expiry timer on the same decision card. */}
       <TonightDecision key={show.id + ':' + (seriesId ?? '')} day={state.tonight.day} show={show} seriesId={seriesId}
         summary={pick ? 'You picked this for tonight.' : fitMessage(state, suggestion)}
@@ -171,6 +213,8 @@ export default function Tonight({ state, onBrowse, onPass, onPick, onUndo, onReo
       <Icon name="check-white" /><strong>Passed on {lastPass.title}</strong>
       <button className="text-button" type="button" onClick={() => onUndo(lastPass)}>Undo</button>
     </div>}
+    {canChoose && <Alternatives key={context + suggestion.show.id}
+      shows={ties.filter(item => item !== suggestion).map(item => item.show)} onSelect={select} />}
     <details className="watching">
       <summary>Watching: {watching.map(viewer => viewer.name).join(', ')}</summary>
       <fieldset className="choices">
