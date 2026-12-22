@@ -1,4 +1,5 @@
 import { record, tmdbImage, type Show } from './tv.ts';
+import { parseSeriesId } from './watch-availability.ts';
 
 const searchEndpoint = 'https://api.themoviedb.org/3/search/tv';
 const windowMs = 60_000;
@@ -61,7 +62,7 @@ export function createTmdbRateLimiter() {
   };
 }
 
-export function createSearchHandler({ token, fetcher, clientKey = () => 'local', now = Date.now }: Options) {
+export function createSearchHandler({ token, fetcher, clientKey = () => 'local', now = Date.now }: Options, related?: 'recommendations') {
   const rateLimit = createTmdbRateLimiter();
 
   function reply(body: object, status = 200, retryAfter?: number) {
@@ -71,8 +72,11 @@ export function createSearchHandler({ token, fetcher, clientKey = () => 'local',
   }
 
   return async function search(request: Request) {
-    const query = normalizeQuery(new URL(request.url).searchParams.get('q'));
-    if (!query) return reply({ error: 'Enter a TV title between 2 and 120 characters.' }, 400);
+    const params = new URL(request.url).searchParams;
+    const seed = related && parseSeriesId(params.get('id'));
+    if (related && !seed) return reply({ error: 'Choose a TV series.' }, 400);
+    const query = normalizeQuery(params.get('q'));
+    if (!related && !query) return reply({ error: 'Enter a TV title between 2 and 120 characters.' }, 400);
     if (request.headers.get('sec-fetch-site') === 'cross-site') {
       return reply({ error: 'Search is available from Our Show.' }, 403);
     }
@@ -83,8 +87,8 @@ export function createSearchHandler({ token, fetcher, clientKey = () => 'local',
     const retryAfter = rateLimit(clientKey(request), now());
     if (retryAfter !== undefined) return reply({ error: 'Too many searches. Try again shortly.' }, 429, retryAfter);
 
-    const url = new URL(searchEndpoint);
-    url.search = new URLSearchParams({ query, include_adult: 'false', language: 'en-US', page: '1' }).toString();
+    const url = new URL(seed ? `https://api.themoviedb.org/3/tv/${seed}/recommendations` : searchEndpoint);
+    url.search = new URLSearchParams({ ...(!related && query ? { query, include_adult: 'false' } : {}), language: 'en-US', page: '1' }).toString();
     try {
       const response = await (fetcher ?? fetch)(url, {
         headers: { Authorization: 'Bearer ' + secret, Accept: 'application/json' },
@@ -101,6 +105,15 @@ export function createSearchHandler({ token, fetcher, clientKey = () => 'local',
         return reply({ error: 'TV search returned an unexpected response. Try again or add a show manually.' }, 502);
       }
 
+      if (seed) {
+        const unique = new Map<string, Show>();
+        for (const value of body.results) {
+          if (!record(value) || value.id === seed || (value.media_type != null && value.media_type !== 'tv')) continue;
+          const show = toShow(value);
+          if (show && !unique.has(show.id)) unique.set(show.id, show);
+        }
+        return reply({ results: [...unique.values()].slice(0, 20) });
+      }
       const results = body.results.flatMap(value => {
         const show = toShow(value);
         return show ? [show] : [];

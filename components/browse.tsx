@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { findSavedShow, manualChannel, manualShow, type Household } from '../lib/household';
 import { titleWithYear, type Show } from '../lib/tv';
+import { MoreLike } from './more-like';
 import { BackupControls } from './household-settings';
 import { Artwork, Button, Icon } from './shared';
 
@@ -45,7 +46,8 @@ function AddChannel({ state, onAdd }: { state: Household; onAdd: (show: Show) =>
   </details>;
 }
 
-export default function Browse({ state, onAdd, onFinish, onRestore }: {
+export default function Browse({ moreLike, state, onAdd, onFinish, onRestore }: {
+  moreLike: boolean;
   state: Household;
   onAdd: (show: Show) => void;
   onFinish: () => void;
@@ -70,8 +72,16 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
     // Keep the focus outline above either sticky footer without moving focus off Add.
     const footer = document.querySelector('.catalog-footer, nav:not([hidden])');
     const bottom = footer?.getBoundingClientRect().top ?? window.innerHeight;
-    const overlap = button.getBoundingClientRect().bottom - bottom;
     const outline = 6;
+    // On a preview save, reveal both next steps if Add can stay visible too.
+    const related = moreLike && !onFocus
+      ? button.closest('.search-result')?.querySelector('.more-like > button')
+      : null;
+    const add = button.previousElementSibling;
+    const target = related && add &&
+      related.getBoundingClientRect().bottom - add.getBoundingClientRect().top + 2 * outline <= bottom
+      ? related : button;
+    const overlap = target.getBoundingClientRect().bottom - bottom;
     if (overlap > 0 || (onFocus && overlap + outline > 0)) {
       window.scrollBy({ top: Math.ceil(overlap + outline), behavior: 'instant' });
     }
@@ -153,16 +163,26 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
       : 'No TV shows found. Check the spelling or try one distinctive word from the title.')
     : '';
 
-  function addButton(show: Show) {
+  function resultActions(show: Show, seedId?: string) {
+    // The same series can appear in search and in multiple suggestion lists.
+    const row = seedId ? seedId + '/' + show.id : show.id;
     const added = !!findSavedShow(state, show);
-    return <Button aria-label={(added ? 'Added ' : 'Add ') + titleWithYear(show)} aria-disabled={added}
-      onClick={() => {
-        if (added) return;
-        onAdd(show);
-        setLastAdded(show.id);
-      }}>
-      <Icon name={added ? 'check' : 'plus'} />{added ? 'Added' : 'Add'}
-    </Button>;
+    return <>
+      <Button aria-label={(added ? 'Added ' : 'Add ') + titleWithYear(show)} aria-disabled={added}
+        onClick={() => {
+          if (added) return;
+          onAdd(show);
+          setLastAdded(row);
+        }}>
+        {!seedId && <Icon name={added ? 'check' : 'plus'} />}{added ? 'Added' : 'Add'}
+      </Button>
+      {added && lastAdded === row && (
+        <button ref={shortcut} className="text-button" type="button"
+          onFocus={() => revealShortcut(true)} onClick={searchAgain}>
+          Search for another
+        </button>
+      )}
+    </>;
   }
 
   return <>
@@ -208,14 +228,10 @@ export default function Browse({ state, onAdd, onFinish, onRestore }: {
           <h2>{show.title}</h2>
           <p className="small">{show.firstAirYear ? show.firstAirYear + ' · ' : ''}Availability unknown</p>
           {show.overview && <p className="result-overview">{show.overview}</p>}
-          {addButton(show)}
-          {lastAdded === show.id && findSavedShow(state, show) && (
-            <button ref={shortcut} className="text-button" type="button"
-              onFocus={() => revealShortcut(true)} onClick={searchAgain}>
-              Search for another
-            </button>
-          )}
+          {resultActions(show)}
         </div>
+        {moreLike && Object.hasOwn(state.shelf, show.id) && show.id.startsWith('tmdb:') &&
+          <MoreLike seed={show} state={state} renderActions={resultActions} />}
       </li>
     )}</ul>}
     {state.onboarding !== 'done' && <>
