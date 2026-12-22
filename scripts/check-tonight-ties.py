@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 
-def check(browser, width, scale, split=False):
+def check(browser, width, scale, split=False, favorites=False):
     page = browser.new_page(viewport=dict(width=width, height=640), is_mobile=True, has_touch=True)
     page.set_default_timeout(4000)
     calls, delayed = [], []
@@ -19,6 +19,10 @@ def check(browser, width, scale, split=False):
         titles = dict(list(titles.items())[:2])
         shelf = {'tmdb:101': dict(preferences={'1': 'love', '2': 'dislike'}, progress={}),
                  'tmdb:102': dict(preferences={'2': 'love', '1': 'dislike'}, progress={})}
+    if favorites:
+        titles = dict(list(titles.items())[:3])
+        shelf = {key: dict(preferences={'1': 'love', '2': 'okay' if key == 'tmdb:103' else 'love'},
+                           progress={}) for key in titles}
     state = dict(onboarding='done', services=['Netflix'] if split else [],
                  viewers=[dict(id=i, name=f'Viewer {i}') for i in (1, 2)], watching=[1, 2],
                  nextViewer=3, shelf=shelf, titles=titles, tonight=dict(day='2000-1-1', passed=[], pick=None))
@@ -74,6 +78,30 @@ def check(browser, width, scale, split=False):
         assert saved() == before and not calls
         page.close()
         print('PASS gate off, ordinary pass/Undo')
+        return
+    if favorites:
+        for day in range(2):
+            expect(heading).to_have_text('A')
+            expect(page.locator('.alternatives h2')).to_have_text('Other options tonight')
+            expect(page.locator('.alternatives button')).to_have_text(['B (2024)'])
+            expect(button('C (2024)')).to_have_count(0)
+            snapshot = saved()
+            assert snapshot['tonight']['pick'] is None and not snapshot['tonight']['passed']
+            assert snapshot['shelf'] == before['shelf']
+            button('B (2024)').tap()
+            expect(heading).to_have_text('B')
+            expect(heading).to_be_in_viewport(ratio=1)
+            expect(heading).to_be_focused()
+            expect(page.locator('.hero-copy')).to_contain_text('Everyone watching loves it.')
+            assert saved() == snapshot and calls == [102] * day
+            if day == 0:
+                button('Let’s watch').tap()
+                expect(page.locator('.watch-link')).to_be_visible()
+                assert saved()['tonight']['pick'] == 'tmdb:102' and calls == [102]
+                page.clock.set_fixed_time(page.evaluate('(Date.now() + 86400000) / 1000'))
+                page.evaluate("window.dispatchEvent(new Event('focus'))")
+        print('PASS shared favorites, next-day reset', calls)
+        page.close()
         return
     if split:
         expect(button("B (2024)")).to_be_visible()
@@ -137,7 +165,7 @@ def check(browser, width, scale, split=False):
         button('B (2024)').tap()
         expect(heading).to_have_text('B')
         assert saved() == before and calls == [107]
-        page.clock.set_fixed_time(page.evaluate('Date.now() + 86400000'))
+        page.clock.set_fixed_time(page.evaluate('(Date.now() + 86400000) / 1000'))
         page.evaluate("window.dispatchEvent(new Event('focus'))")
         expect(heading).to_have_text('A')
     page.close()
@@ -148,6 +176,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
     if '--off' in sys.argv:
         check(browser, 320, 100)
+    else:
+        check(browser, 320, 100, favorites=True)
     for width in (() if '--off' in sys.argv else (320, 360)):
         for scale in (100, 150):
             check(browser, width, scale)
