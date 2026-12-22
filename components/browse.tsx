@@ -152,16 +152,26 @@ export default function Browse({ moreLike, state, onAdd, onFinish, onRestore }: 
       : 'No TV shows found. Check the spelling or try one distinctive word from the title.')
     : '';
 
-  function addButton(show: Show) {
+  function resultActions(show: Show, seedId?: string) {
+    // The same series can appear in search and in multiple suggestion lists.
+    const row = seedId ? seedId + '/' + show.id : show.id;
     const added = !!findSavedShow(state, show);
-    return <Button aria-label={(added ? 'Added ' : 'Add ') + titleWithYear(show)} aria-disabled={added}
-      onClick={() => {
-        if (added) return;
-        onAdd(show);
-        setLastAdded(show.id);
-      }}>
-      <Icon name={added ? 'check' : 'plus'} />{added ? 'Added' : 'Add'}
-    </Button>;
+    return <>
+      <Button aria-label={(added ? 'Added ' : 'Add ') + titleWithYear(show)} aria-disabled={added}
+        onClick={() => {
+          if (added) return;
+          onAdd(show);
+          setLastAdded(row);
+        }}>
+        {!seedId && <Icon name={added ? 'check' : 'plus'} />}{added ? 'Added' : 'Add'}
+      </Button>
+      {added && lastAdded === row && (
+        <button ref={shortcut} className="text-button" type="button"
+          onFocus={() => revealShortcut(true)} onClick={searchAgain}>
+          Search for another
+        </button>
+      )}
+    </>;
   }
 
   return <>
@@ -206,16 +216,10 @@ export default function Browse({ moreLike, state, onAdd, onFinish, onRestore }: 
           <h2>{show.title}</h2>
           <p className="small">{show.firstAirYear ? show.firstAirYear + ' · ' : ''}Availability unknown</p>
           {show.overview && <p className="result-overview">{show.overview}</p>}
-          {addButton(show)}
-          {lastAdded === show.id && findSavedShow(state, show) && (
-            <button ref={shortcut} className="text-button" type="button"
-              onFocus={() => revealShortcut(true)} onClick={searchAgain}>
-              Search for another
-            </button>
-          )}
+          {resultActions(show)}
         </div>
         {moreLike && Object.hasOwn(state.shelf, show.id) && show.id.startsWith('tmdb:') &&
-          <MoreLike seed={show} state={state} onAdd={onAdd} />}
+          <MoreLike seed={show} state={state} renderActions={resultActions} />}
       </li>
     )}</ul>}
     {state.onboarding !== 'done' && <>

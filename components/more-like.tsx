@@ -1,5 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { findSavedShow, type Household } from '../lib/household';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { type Household } from '../lib/household';
 import { unsavedMatches } from '../lib/related';
 import { titleWithYear, type Show } from '../lib/tv';
 import { Artwork, Button } from './shared';
@@ -13,10 +13,10 @@ const messages = {
   failed: 'Related shows unavailable.'
 };
 
-export function MoreLike({ seed, state, onAdd }: {
+export function MoreLike({ seed, state, renderActions }: {
   seed: Show;
   state: Household;
-  onAdd: (show: Show) => void;
+  renderActions: (show: Show, seedId: string) => ReactNode;
 }) {
   const id = useId();
   const [results, setResults] = useState<Show[]>([]);
@@ -76,17 +76,13 @@ export function MoreLike({ seed, state, onAdd }: {
     <div id={id}>
       <p role="status" className="small">{messages[status]}</p>
       {results.length > 0 && <ul className="search-results" aria-label={'More like ' + titleWithYear(seed)}>
-        {results.map(show => {
-          const saved = !!findSavedShow(state, show);
-          return <li key={show.id} className="search-result">
-            <Artwork show={show} className="result-art" source={show.artwork?.at(-1)} />
-            <div className="result-copy">
-              <h3>{titleWithYear(show)}</h3>
-              <Button aria-disabled={saved} aria-label={(saved ? 'Added ' : 'Add ') + titleWithYear(show)}
-                onClick={() => { if (!saved) onAdd(show); }}>{saved ? 'Added' : 'Add'}</Button>
-            </div>
-          </li>;
-        })}
+        {results.map(show => <li key={show.id} className="search-result">
+          <Artwork show={show} className="result-art" source={show.artwork?.at(-1)} />
+          <div className="result-copy">
+            <h3>{titleWithYear(show)}</h3>
+            {renderActions(show, seed.id)}
+          </div>
+        </li>)}
       </ul>}
     </div>
   </div>;
